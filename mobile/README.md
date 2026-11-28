@@ -39,6 +39,7 @@ Share your copy with each person who should have it, as an **Editor** for anyone
   - **The keyboard:** App mode's frame fills the screen and does not shrink when the keyboard rises, so the keyboard covers whatever is pinned to the bottom. A sheet or dialog that takes typing opens from the top (or the middle, if it is short); a field at the bottom of a sheet sits behind the keyboard.
   - **No zoom on focus:** iOS zooms the page into a field whose text is under 16px. Give every field 16px text on a phone, and use Tick List's viewport: `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`.
   - **Light and dark:** the frame's `prefers-color-scheme` follows the document's mode, not the phone's; style both (`@media (prefers-color-scheme: dark)`), and give `setTopColor` both colors.
+  - **What a field takes:** a field for an email, an account, a link or exact text turns off iOS's help (`autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"`); a name takes `autocapitalize="words"`.
   - **Layout at 390px wide:** a label beside its field leaves the field no room. Stack the label above, and put a field's buttons beneath it.
 - **A game:**
   - Draw the pictures in code. With no files to fetch, the game is ready when the page is. Flak Run builds each plane from a few polygons (mirrored, shaded and outlined as it opens) and each level's landscape from a seed.

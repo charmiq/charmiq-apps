@@ -746,7 +746,7 @@ const confirmModal = ({ title, bodyHtml, confirmLabel = 'Confirm', cancelLabel =
       <div class="modal-header">${esc(title)}</div>
       <div class="modal-body">
         ${bodyHtml}
-        ${typeToConfirm ? `<div class="type-confirm"><input type="text" placeholder="Type &quot;${esc(typeToConfirm)}&quot; to confirm"></div>` : ''}
+        ${typeToConfirm ? `<div class="type-confirm"><input type="text" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Type &quot;${esc(typeToConfirm)}&quot; to confirm"></div>` : ''}
       </div>
       <div class="modal-footer">
         <button data-action="cancel">${esc(cancelLabel)}</button>
@@ -860,6 +860,9 @@ const attachUserTypeahead = (input: HTMLInputElement, menu: HTMLElement, onSelec
     if(!query) { closeMenu(); return; }
     debounceTimer = setTimeout(async () => {
       const sequence = ++requestSequence;
+      // a search can wait on the Platform (each read up to its timeout): it says so at once
+      menu.style.display = 'block';
+      menu.innerHTML = `<div class="typeahead-empty">Searching…</div>`;
       const result = await searchUserSections(query);
       if(sequence !== requestSequence) return/*a later search superseded it*/;
       renderMenu(result, query);
@@ -2132,7 +2135,7 @@ const studentSheetHtml = (student: Student) => {
 // .. Settings ....................................................................
 const editRowHtml = (value: string, placeholder: string, hint = '') => `
   <div class="cfg-edit">
-    <div class="cfg-edit-line"><input type="text" id="edit-input" placeholder="${esc(placeholder)}" value="${esc(value)}"><button class="primary small" data-action="save-edit">Save</button><button class="small" data-action="cancel-edit">Cancel</button></div>
+    <div class="cfg-edit-line"><input type="text" id="edit-input" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(value)}"><button class="primary small" data-action="save-edit">Save</button><button class="small" data-action="cancel-edit">Cancel</button></div>
     ${hint ? `<div class="hint">${esc(hint)}</div>` : ''}
     ${editError ? `<div class="inline-error">${esc(editError)}</div>` : ''}
   </div>`;
@@ -2167,7 +2170,7 @@ const settingsSheetHtml = () => {
         <div class="v stack">
           ${state.config.owners.map(owner => `<div class="line"><span class="avatar">${esc(owner.name.slice(0, 1).toUpperCase())}</span><div class="who t"><div class="trunc" title="${esc(owner.name)}">${esc(owner.name)}</div><div class="acct"><span class="trunc">${esc(owner.email)}</span></div></div>${iconButton('remove-owner', 'close', `Remove ${owner.name}`, `data-user-id="${esc(owner.userId)}"`)}</div>`).join('')}
           ${ownerPickerOpen
-            ? `<div class="typeahead-field"><input type="text" id="owner-picker-input" placeholder="Search by name or exact email…"><div class="typeahead-menu" id="owner-picker-menu" style="display:none;"></div></div><button class="small" data-action="close-owner-picker">Cancel</button>`
+            ? `<div class="typeahead-field"><input type="text" id="owner-picker-input" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Search by name or exact email…"><div class="typeahead-menu" id="owner-picker-menu" style="display:none;"></div></div><button class="small" data-action="close-owner-picker">Cancel</button>`
             : `<button class="small" data-action="open-owner-picker" ${services.userProfile ? '' : 'disabled title="User search is unavailable to this application"'}>${icon('personAdd')}Add Owner</button>`}
           <div class="hint">Owner on each student folder when it is created</div>
         </div>
@@ -2181,14 +2184,14 @@ const addStudentSheetHtml = () => {
   const already = user ? state.students.filter(student => (student.userId === user.userId) && !student.deleted).length : 0;
   const account = user
     ? `<div class="picked"><span class="avatar">${esc(user.name.slice(0, 1).toUpperCase())}</span><div class="who t"><div class="name trunc" title="${esc(user.name)}">${esc(user.name)}</div><div class="acct"><span class="trunc">${esc(user.email)}${(already > 0) ? ` · ${plural(already, 'student')} already` : ''}</span></div></div>${iconButton('clear-add-user', 'close', 'Choose another account')}</div>`
-    : `<div class="typeahead-field"><input type="text" id="add-user-input" placeholder="Search by name or exact email…" ${services.userProfile ? '' : 'disabled'}><div class="typeahead-menu" id="add-user-menu" style="display:none;"></div></div>
+    : `<div class="typeahead-field"><input type="text" id="add-user-input" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off" placeholder="Search by name or exact email…" ${services.userProfile ? '' : 'disabled'}><div class="typeahead-menu" id="add-user-menu" style="display:none;"></div></div>
        ${services.userProfile ? '' : `<div class="hint">Adding students needs user search, which this application has not been granted.</div>`}`;
   const name = addDraft.name.trim();
   return `
     ${sheetTitleHtml(headingHtml('Add a student'))}
     <div class="s-body">
       <div class="field"><label>CharmIQ account</label>${account}</div>
-      <div class="field"><label for="add-name">Student name (as the workshop shows it)</label><input type="text" id="add-name" placeholder="Student name" value="${esc(addDraft.name)}"></div>
+      <div class="field"><label for="add-name">Student name (as the workshop shows it)</label><input type="text" id="add-name" autocapitalize="words" placeholder="Student name" value="${esc(addDraft.name)}"></div>
       <button class="primary wide-button" data-action="add-draft-student" ${(user && name) ? '' : 'disabled'}><span class="trunc">Add ${esc(name || 'student')}</span></button>
     </div>`;
 };
@@ -2197,7 +2200,7 @@ const addStudentSheetHtml = () => {
 const renameSheetHtml = (student: Student) => `
   ${sheetTitleHtml(headingHtml('Rename student', student.name))}
   <div class="s-body">
-    <div class="field"><label for="rename-input">Student name</label><input type="text" id="rename-input" value="${esc(student.name)}"></div>
+    <div class="field"><label for="rename-input">Student name</label><input type="text" id="rename-input" autocapitalize="words" value="${esc(student.name)}"></div>
     <div class="hint">Renames their folder too, unless the student renamed it themselves; the account never changes</div>
     ${editError ? `<div class="inline-error">${esc(editError)}</div>` : ''}
     <button class="primary wide-button" data-action="save-rename" ${studentData(student)}>Save</button>
