@@ -38,8 +38,8 @@ const TOAST_MS = 6000;
 // a window this narrow takes the phone layout (a list, sheets, a bottom bar)
 const NARROW_QUERY = '(max-width: 640px)';
 // the page's background behind App mode's status bar, for each of the document's
-// modes: the roster's own (`--gray-50`), one look in both
-const TOP_COLOR = { light: '#f9fafb', dark: '#f9fafb' } as const;
+// modes: the roster's own (`--gray-50` in each)
+const TOP_COLOR = { light: '#ffffff', dark: '#000000' } as const;
 
 // .. Icons .......................................................................
 // Material Icons paths

@@ -1,23 +1,64 @@
 /* Workshop Manager: the roster, its sheets and dialogs. one layout for every width; under 640px the roster is a list with a bottom bar and every overlay a sheet from the bottom */
 /* ******************************************************************************** */
 /* == Tokens ====================================================================== */
+/* Synth Jukebox's shape (an iPhone app's): system labels, fills and separators, and
+   the icon's orange; a button is a gray pill, never a colored block. On white the
+   orange is too light for text: labels and links are black and the orange marks the
+   glyphs (`--accent`); on black it carries both. A warning is amber, apart from it */
 :root {
-  --primary: #4A90E2;
-  --primary-light: #e7f3ff;
-  --danger: #d32f2f;
-  --danger-light: #fdecea;
-  --warn: #b45309;
-  --warn-light: #fef3c7;
-  --success: #15803d;
-  --gray-50: #f9fafb;
-  --gray-100: #f3f4f6;
-  --gray-200: #e5e7eb;
-  --gray-400: #9ca3af;
-  --gray-500: #6b7280;
-  --gray-600: #4b5563;
-  --gray-700: #374151;
-  --gray-800: #1f2937;
-  --gray-900: #111827;
+  --primary: #000000;
+  --accent: #E8590C;
+  --primary-light: rgba(232, 89, 12, 0.1);
+  --danger: #FF3B30;
+  --danger-light: rgba(255, 59, 48, 0.1);
+  --warn: #946200;
+  --warn-light: rgba(255, 204, 0, 0.16);
+  --success: #248A3D;
+  /* the page, fills and separators, then the labels from faint to full */
+  --gray-50: #FFFFFF;
+  --gray-100: rgba(118, 118, 128, 0.12);
+  --gray-200: rgba(60, 60, 67, 0.18);
+  --gray-400: rgba(60, 60, 67, 0.3);
+  --gray-500: rgba(60, 60, 67, 0.6);
+  --gray-600: rgba(60, 60, 67, 0.75);
+  --gray-700: rgba(0, 0, 0, 0.8);
+  --gray-800: rgba(0, 0, 0, 0.88);
+  --gray-900: #000000;
+  /* what stands on the page (sheets, menus), a pressed fill, text on a dark toast, and the toast */
+  --surface: #FFFFFF;
+  --fill-pressed: rgba(120, 120, 128, 0.2);
+  --on-accent: #FFFFFF;
+  --toast: rgba(28, 28, 30, 0.94);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  color-scheme: light;
+}
+/* the document's mode: a frame's `prefers-color-scheme` follows the document, not the
+   device */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #FF8F4D;
+    --accent: #FF8F4D;
+    --primary-light: rgba(255, 143, 77, 0.16);
+    --danger: #FF453A;
+    --danger-light: rgba(255, 69, 58, 0.16);
+    --warn: #FFD60A;
+    --warn-light: rgba(255, 214, 10, 0.14);
+    --success: #30D158;
+    --gray-50: #000000;
+    --gray-100: rgba(118, 118, 128, 0.24);
+    --gray-200: rgba(84, 84, 88, 0.6);
+    --gray-400: rgba(235, 235, 245, 0.3);
+    --gray-500: rgba(235, 235, 245, 0.6);
+    --gray-600: rgba(235, 235, 245, 0.75);
+    --gray-700: rgba(255, 255, 255, 0.8);
+    --gray-800: rgba(255, 255, 255, 0.88);
+    --gray-900: #FFFFFF;
+    --surface: #1C1C1E;
+    --fill-pressed: rgba(120, 120, 128, 0.36);
+    --toast: rgba(44, 44, 46, 0.96);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
 }
 
 /* == Reset ======================================================================= */
@@ -25,7 +66,8 @@
 
 html, body { height: 100%; }
 body {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
   padding: 16px;
   background: var(--gray-50);
   color: var(--gray-900);
@@ -41,11 +83,12 @@ body {
 button, a.button {
   font: inherit;
   border: none;
-  border-radius: 6px;
+  border-radius: 10px;
   cursor: pointer;
   padding: 7px 14px;
   background: var(--gray-100);
-  color: var(--gray-800);
+  color: var(--gray-900);
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -53,12 +96,12 @@ button, a.button {
   text-decoration: none;
   white-space: nowrap;
 }
-button:hover, a.button:hover { background: var(--gray-200); }
+button:hover, a.button:hover, button:active { background: var(--fill-pressed); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: var(--primary); color: white; }
-button.primary:hover:not(:disabled) { background: #3a7bc8; }
-button.danger { background: var(--danger); color: white; }
-button.danger:hover:not(:disabled) { background: #b02724; }
+button.primary { color: var(--primary); font-weight: 600; }
+/* the glyph of a main action carries the orange in both modes */
+button.primary svg.mi, .bottom-bar svg.mi, .settings-button svg.mi { color: var(--accent); }
+button.danger { color: var(--danger); font-weight: 600; }
 button.danger-text { color: var(--danger); }
 button.icon, a.icon {
   padding: 5px;
@@ -69,20 +112,22 @@ button.icon, a.icon {
   flex-shrink: 0;
   border-radius: 6px;
 }
-button.icon:hover, a.icon:hover { background: var(--gray-100); color: var(--gray-800); }
+button.icon:hover, a.icon:hover { background: var(--gray-100); color: var(--gray-900); }
 button.small { padding: 4px 10px; font-size: 13px; }
 button.wide-button { width: 100%; height: 42px; margin-top: 10px; min-width: 0; }
 
 input[type="text"] {
   font: inherit;
-  padding: 7px 10px;
-  border: 1px solid var(--gray-200);
-  border-radius: 6px;
+  color: var(--gray-900);
+  padding: 8px 12px;
+  border: none;
+  border-radius: 10px;
   width: 100%;
-  background: white;
+  background: var(--gray-100);
   min-width: 0;
 }
-input[type="text"]:focus { outline: 2px solid var(--primary-light); border-color: var(--primary); }
+input[type="text"]::placeholder { color: var(--gray-400); }
+input[type="text"]:focus { outline: 2px solid var(--accent); outline-offset: 0; }
 
 svg.mi { width: 18px; height: 18px; fill: currentColor; vertical-align: middle; flex-shrink: 0; }
 
@@ -95,8 +140,10 @@ svg.mi { width: 18px; height: 18px; fill: currentColor; vertical-align: middle; 
 .prog { color: var(--primary); }
 .warn { color: var(--warn); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
 .warn svg.mi { width: 14px; height: 14px; }
-a.link { color: var(--primary); text-decoration: none; }
-a.link:hover { text-decoration: underline; }
+a.link { color: var(--primary); text-decoration: underline; text-decoration-color: var(--gray-400); text-underline-offset: 2px; }
+a.link:hover { text-decoration-color: currentColor; }
+/* on black the orange marks a link alone */
+@media (prefers-color-scheme: dark) { a.link { text-decoration: none; } }
 .hint { font-size: 12px; color: var(--gray-500); margin-top: 4px; }
 .inline-error { font-size: 12px; color: var(--danger); margin-top: 4px; }
 .unset { color: var(--warn); font-style: italic; }
@@ -145,10 +192,10 @@ a.link:hover { text-decoration: underline; }
 
 /* == Roster ====================================================================== */
 .container { max-width: 1100px; height: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.card { background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+.card { background: var(--surface); border-radius: 12px; border: 1px solid var(--gray-200); }
 .roster-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .card-header { padding: 14px 20px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; gap: 10px; }
-.card-header h2 { font-size: 16px; font-weight: 600; flex: 1 1 auto; }
+.card-header h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; flex: 1 1 auto; }
 .card-body { padding: 12px 20px 16px; flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* the watched files' strip */
@@ -160,12 +207,12 @@ a.link:hover { text-decoration: underline; }
 /* the rows grow with the roster up to the space left, then scroll under a sticky head */
 .roster-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .roster-head, .row { display: grid; grid-template-columns: minmax(0, 38fr) minmax(0, 34fr) minmax(0, 28fr); gap: 0 12px; align-items: center; }
-.roster-head { position: sticky; top: 0; z-index: 2; background: white; border-bottom: 1px solid var(--gray-200); }
+.roster-head { position: sticky; top: 0; z-index: 2; background: var(--surface); border-bottom: 1px solid var(--gray-200); }
 .head-cell { background: transparent; padding: 8px 10px; justify-content: flex-start; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gray-500); border-radius: 0; }
 .head-cell:hover { background: transparent; color: var(--gray-800); }
 .head-cell.end { justify-self: end; cursor: default; }
 .head-cell svg.mi { width: 14px; height: 14px; }
-.row { position: relative; padding: 10px; border-bottom: 1px solid var(--gray-100); min-height: 64px; }
+.row { position: relative; padding: 10px; border-bottom: 1px solid var(--gray-200); min-height: 64px; }
 .row.deleted .name { text-decoration: line-through; color: var(--gray-400); }
 .row.deleted .acct, .row.deleted .status-main { color: var(--gray-400); }
 .cell { min-width: 0; }
@@ -184,7 +231,7 @@ button.flag:hover { background: transparent; color: var(--danger); }
 /* the row's menu and the out-of-sync list float over the rows */
 .menu {
   position: absolute; right: 10px; top: calc(100% - 8px); z-index: 20;
-  background: white; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  background: var(--surface); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   padding: 6px 4px; width: 230px; display: flex; flex-direction: column;
 }
 .menu .item { justify-content: flex-start; gap: 10px; background: transparent; padding: 7px 10px; color: var(--gray-800); }
@@ -194,7 +241,7 @@ button.flag:hover { background: transparent; color: var(--danger); }
 .outofsync-popover {
   position: absolute; z-index: 20; margin-top: 4px;
   width: min(360px, 90vw); max-height: 260px; overflow-y: auto;
-  background: white; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  background: var(--surface); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
   padding: 6px 4px;
 }
 .outofsync-popover .item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; color: var(--primary); text-decoration: none; min-width: 0; }
@@ -207,20 +254,25 @@ button.flag:hover { background: transparent; color: var(--danger); }
 .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 2px 8px; font-size: 13px; color: var(--gray-600); }
 .summary .dot { color: var(--gray-400); }
 .bottom-bar { flex: none; display: flex; gap: 10px; }
-.bottom-bar button { flex: 1 1 0; height: 46px; font-size: 15px; font-weight: 600; }
+.bottom-bar button { flex: 1 1 0; height: 50px; border-radius: 12px; font-size: 17px; font-weight: 600; color: var(--primary); }
 @media (max-width: 640px) {
   /* clear of the status bar, the rounded corners and the home indicator (iPhone's safe areas) */
   body { padding: calc(12px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
-  .card { background: transparent; box-shadow: none; }
+  .card { background: transparent; box-shadow: none; border: none; border-radius: 0; }
   .roster-card { flex: 1 1 auto; }
   .card-header { padding: 4px 2px 8px; border-bottom: none; }
-  .card-header h2 { font-size: 22px; font-weight: 700; }
-  .settings-button { background: transparent; padding: 6px; }
-  .settings-button svg.mi { width: 24px; height: 24px; color: var(--gray-600); }
+  .card-header { align-items: flex-end; }
+  .card-header h2 { font-size: 34px; font-weight: 700; letter-spacing: 0.01em; line-height: 1.1; }
+  /* a round gray button with the orange glyph, as Synth Jukebox's add */
+  .settings-button { width: 38px; height: 38px; border-radius: 50%; padding: 0; background: var(--gray-100); }
+  .settings-button svg.mi { width: 22px; height: 22px; }
   .card-body { padding: 0; flex: 1 1 auto; }
-  .roster-scroll { flex: 1 1 auto; display: flex; flex-direction: column; gap: 8px; }
-  .row { display: flex; gap: 6px 10px; background: white; border-radius: 10px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); border-bottom: none; padding: 12px; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .roster-scroll { flex: 1 1 auto; display: flex; flex-direction: column; }
+  /* flat rows on the page, a hairline between them, as Synth Jukebox's Library */
+  .row { display: flex; gap: 4px 10px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--gray-200); padding: 12px 2px; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .row:active { background: var(--gray-100); }
+  .row .who .name { font-size: 17px; }
+  .row .who .acct { font-size: 15px; }
   .row .cell-who { order: 1; }
   .row .cell-status { order: 2; }
   .row { flex-wrap: wrap; }
@@ -238,7 +290,7 @@ button.flag:hover { background: transparent; color: var(--danger); }
 .sheet {
   position: fixed; z-index: 101; left: 50%; top: 50%; transform: translate(-50%, -50%);
   width: min(480px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
-  background: white; border-radius: 10px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
+  background: var(--surface); border-radius: 14px; box-shadow: var(--shadow);
   display: flex; flex-direction: column;
 }
 @media (max-width: 640px) {
@@ -250,7 +302,7 @@ button.flag:hover { background: transparent; color: var(--danger); }
 .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--gray-200); margin: 8px auto 0; flex: none; }
 .s-title { display: flex; align-items: center; gap: 6px; padding: 12px 12px 8px 16px; flex: none; min-width: 0; }
 .s-heading { flex: 1 1 auto; min-width: 0; }
-.s-heading .name { font-size: 17px; }
+.s-heading .name { font-size: 20px; font-weight: 700; }
 .s-body { padding: 0 16px 20px; overflow-y: auto; min-height: 0; }
 .s-body h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--gray-500); margin: 12px 0 2px; }
 .s-body h3:first-child { margin-top: 0; }
@@ -269,7 +321,7 @@ button.line-button:hover { background: var(--gray-50); }
 .tree > :last-child { border-bottom: none; }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .field label { font-size: 12px; font-weight: 600; color: var(--gray-600); }
-.field input[type="text"] { height: 40px; font-size: 15px; }
+.field input[type="text"] { height: 44px; font-size: 16px; }
 .picked { min-height: 52px; border-radius: 8px; background: var(--primary-light); padding: 6px 6px 6px 12px; display: flex; align-items: center; gap: 10px; }
 
 /* settings: label, value, actions; an edit opens in place */
@@ -292,7 +344,7 @@ button.line-button:hover { background: var(--gray-50); }
   width: 100%;
   max-height: 320px;
   overflow-y: auto;
-  background: white;
+  background: var(--surface);
   border-radius: 6px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
   z-index: 50;
@@ -325,7 +377,7 @@ button.line-button:hover { background: var(--gray-50); }
   z-index: 300/*over the sheets and the toasts: a stack of them never covers the modal's buttons*/;
 }
 .modal {
-  background: white;
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.25);
   width: min(480px, calc(100vw - 32px));
@@ -352,8 +404,9 @@ button.line-button:hover { background: var(--gray-50); }
   #toasts .toast:nth-last-child(n+3) { display: none; }
 }
 .toast {
-  background: var(--gray-800); color: white;
-  border-radius: 8px;
+  background: var(--toast); color: var(--on-accent);
+  border-radius: 14px;
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   padding: 10px 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   display: flex; gap: 10px; align-items: flex-start;
@@ -362,7 +415,7 @@ button.line-button:hover { background: var(--gray-50); }
 }
 .toast.error { background: var(--danger); }
 .toast button.icon { color: rgba(255, 255, 255, 0.8); flex-shrink: 0; padding: 2px; }
-.toast button.icon:hover { background: rgba(255, 255, 255, 0.15); color: white; }
+.toast button.icon:hover { background: rgba(255, 255, 255, 0.15); color: var(--on-accent); }
 
 /* == Phone ======================================================================= */
 /* last, so each overrides the rule it names whatever its place above */
