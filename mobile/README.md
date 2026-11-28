@@ -42,6 +42,7 @@ Share your copy with each person who should have it, as an **Editor** for anyone
   - **A sheet that takes typing focuses its field** in the same tap that opens it (iOS raises the keyboard only inside a tap); a field holding a value to change (a name to rename) has it selected, so typing replaces it.
   - **What a field takes:** a field for an email, an account, a link or exact text turns off iOS's help (`autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"`); a name takes `autocapitalize="words"`.
   - **Tap targets:** every control a finger taps is at least 44pt square (an 18px icon button takes `min-width` and `min-height` of 44px, its glyph centered), and two targets side by side (a row's button and its chevron) stand apart, or a tap lands on the neighbor.
+  - **No hover on a phone:** iOS applies `:hover` to whatever was last tapped and keeps it until the next tap, so a tapped button stays lit. Put every `:hover` rule inside `@media (hover: hover)`; `:active` stays outside it.
   - **Layout at 390px wide:** a label beside its field leaves the field no room. Stack the label above, and put a field's buttons beneath it.
 - **A game:**
   - Draw the pictures in code. With no files to fetch, the game is ready when the page is. Flak Run builds each plane from a few polygons (mirrored, shaded and outlined as it opens) and each level's landscape from a seed.
