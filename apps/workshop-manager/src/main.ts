@@ -351,7 +351,9 @@ let signedInUser: ApplicationUser | null = null/*not told yet, or no one: the us
 let editingField: ConfigField | null = null/*no configuration editor open*/;
 let editError: string | null = null/*the open editor's value is acceptable*/;
 let busyStudentId: string | null = null/*no sync or rename running (one at a time)*/;
-const progressText = new Map<string/*student id*/, string>();
+/** what a row shows while work on it runs: a label, and how far along when it counts */
+type Progress = Readonly<{ label: string; done?: number; total?: number; }>;
+const progressText = new Map<string/*student id*/, Progress>();
 let addDraft: Readonly<{ name: string; user: PickedUser | null; }> = { name: '', user: null/*no User picked*/ };
 let ownerPickerOpen = false;
 let outOfSyncOpenFor: string | null = null/*no out-of-sync list open*/;
@@ -724,6 +726,13 @@ const byName = (a: Student, b: Student) => SORT_COMPARATORS[SortKey.Name](a, b) 
 const activeStudentIds = () => sortedStudents().filter(student => !student.deleted).map(student => student.id);
 
 // == Toasts ======================================================================
+// a person's action that waits on the run holding the lock says so, and does nothing
+const refusedWhileBusy = () => {
+  if(busyStudentId === null) return false;
+  toast('A sync or rename is running: try again when it finishes.', { error: true });
+  return true;
+};
+
 const toast = (message: string, { error = false } = {}) => {
   const element = document.createElement('div');
   element.className = 'toast' + (error ? ' error' : '');
@@ -933,9 +942,9 @@ const gatherTemplate = async (templateFolderId: string): Promise<TemplateGather>
 };
 
 // == Sync Engine =================================================================
-const setProgress = (studentId: string, text: string | null/*the row's resting state*/) => {
-  if(text === null) progressText.delete(studentId);
-  else progressText.set(studentId, text);
+const setProgress = (studentId: string, progress: Progress | null/*the row's resting state*/) => {
+  if(progress === null) progressText.delete(studentId);
+  else progressText.set(studentId, progress);
   render();
 };
 
@@ -1020,7 +1029,7 @@ const syncStudent = async (studentId: string, gathered: TemplateGather, classroo
     mapping: { ...mapping },
   });
   try {
-    setProgress(studentId, 'Checking…')/*claim the row before the first await*/;
+    setProgress(studentId, { label: 'Checking' })/*claim the row before the first await*/;
     student = await ensureStudentFolder(student, classroomFolderId, report);
     // the created folder persists at once so a later failure cannot orphan it
     if(student.folderId !== original.folderId) await persistOrThrow(latest => withStudents(latest, updateStudent(latest.students, studentId, syncFields())));
@@ -1038,7 +1047,7 @@ const syncStudent = async (studentId: string, gathered: TemplateGather, classroo
     const removedUris = Object.keys(mapping).filter(uri => !walkUris.has(uri));
     const total = walk.folders.length + walk.docs.length + removedUris.length;
     let processed = 0;
-    const step = () => setProgress(studentId, `Syncing… ${++processed}/${total}`);
+    const step = () => setProgress(studentId, { label: 'Syncing', done: ++processed, total });
     const itemFailed = (name: string, error: unknown) => {
       if(isPermissionDeniedError(error)) report.outOfReach.push(name);
       else report.failed.push(`${name}: ${errorMessage(error)}`);
@@ -1090,7 +1099,7 @@ const syncStudent = async (studentId: string, gathered: TemplateGather, classroo
       }),
     ];
     let checked = 0;
-    await mapPool(reads, POOL_LIMIT, async (read) => { await read(); setProgress(studentId, `Checking… ${++checked}/${reads.length}`); });
+    await mapPool(reads, POOL_LIMIT, async (read) => { await read(); setProgress(studentId, { label: 'Checking', done: ++checked, total: reads.length }); });
 
     // -- Template Folders --------------------------------------------------------
     // additions, recreates, admin-move mirroring; level barriers keep parents
@@ -1328,7 +1337,7 @@ const runSync = async (studentIds: readonly string[], interactive: boolean): Pro
   if(problem || !templateFolderId || !classroomFolderId) { const message = problem?.message ?? 'the workshop is not configured'; toast(message, { error: true }); return { refused: message }; }
   busyStudentId = studentIds[0];
   try {
-    setProgress(studentIds[0], 'Reading template…');
+    setProgress(studentIds[0], { label: 'Reading the Template' });
     let gathered: TemplateGather;
     try { gathered = await gatherTemplate(templateFolderId); }
     catch(error) {
@@ -1506,6 +1515,7 @@ const addDraftStudent = async () => {
 const setStudentDeleted = (studentId: string, deleted: boolean) => persistOrThrow(latest => withStudents(latest, updateStudent(latest.students, studentId, { deleted })));
 
 const markStudentDeleted = async (studentId: string, deleted: boolean) => {
+  if(refusedWhileBusy()) return;
   const student = state.students.find(candidate => (candidate.id === studentId));
   if(!student) return;
   if(deleted) {
@@ -1529,7 +1539,7 @@ const renameStudentTo = async (studentId: string, newName: string) => {
   if(!student) throw new Error('that student is no longer in the roster');
   if(busyStudentId) throw new Error(BUSY_REASON);
   busyStudentId = studentId;
-  setProgress(studentId, 'Renaming…');
+  setProgress(studentId, { label: 'Renaming' });
   try {
     let folderName = student.folderName;
     let folderNote = 'no folder yet';
@@ -1606,6 +1616,7 @@ const refreshWatched = async (files: readonly WatchedFile[] = state.config.watch
 // "I've seen everything": each watched file of the student marked seen at the version
 // read (read first when it was not)
 const markSeen = async (studentId: string) => {
+  if(refusedWhileBusy()) return;
   const student = state.students.find(candidate => (candidate.id === studentId));
   if(!student) return;
   const versions: Record<string/*template URI*/, number> = {};
@@ -1985,9 +1996,16 @@ const accountHtml = (student: Student) => {
 const whoHtml = (student: Student) => `<div class="who"><div class="name trunc" title="${esc(student.name)}">${esc(student.name)}</div>${accountHtml(student)}</div>`;
 
 // -- Status ----------------------------------------------------------------------
+// work under way, unmistakable: a spinner, the label shimmering, how far along, and a
+// bar that fills when the work counts
+const progressHtml = ({ label, done, total }: Progress) => {
+  const counted = (done !== undefined) && (total !== undefined) && (total > 0);
+  return `<span class="progress" role="status"><span class="progress-line"><span class="spinner" aria-hidden="true"></span><span class="progress-label">${esc(label)}…${counted ? ` ${done} of ${total}` : ''}</span></span>${counted ? `<span class="bar" aria-hidden="true"><i style="width: ${Math.round((done / total) * 100)}%"></i></span>` : ''}</span>`;
+};
+
 const syncedLineHtml = (student: Student) => {
   const progress = progressText.get(student.id);
-  if(progress) return `<span class="prog">${esc(progress)}</span>`;
+  if(progress) return progressHtml(progress);
   if(student.deleted) return `<span class="sub">Deleted · folder kept</span>`;
   const count = Object.keys(student.mapping).length;
   if(count < 1) return `<span class="sub">Never synced</span>`;
@@ -2042,13 +2060,17 @@ const statusHtml = (student: Student) => {
 };
 
 // -- Roster ----------------------------------------------------------------------
+// while a sync or rename runs, what reads or writes a student's folder or record waits
+// (the run holds the one lock): it shows disabled, and refuses if a tap lands anyway
+const waitsOnRun = () => (busyStudentId !== null) ? 'disabled' : '';
+
 const rowMenuHtml = (student: Student) => `
   <div class="menu" role="menu">
-    <button class="item" data-action="what-changed" ${studentData(student)} ${student.folderId ? '' : 'disabled'}>${icon('history')}What changed?</button>
-    ${(state.config.watchedFiles.length > 0) ? `<button class="item" data-action="mark-seen" ${studentData(student)} ${student.folderId ? '' : 'disabled'}>${icon('visibility')}I've seen everything</button>` : ''}
-    <button class="item" data-action="rename-student" ${studentData(student)}>${icon('edit')}Rename student</button>
+    <button class="item" data-action="what-changed" ${studentData(student)} ${(student.folderId && !busyStudentId) ? '' : 'disabled'}>${icon('history')}What changed?</button>
+    ${(state.config.watchedFiles.length > 0) ? `<button class="item" data-action="mark-seen" ${studentData(student)} ${(student.folderId && !busyStudentId) ? '' : 'disabled'}>${icon('visibility')}I've seen everything</button>` : ''}
+    <button class="item" data-action="rename-student" ${studentData(student)} ${waitsOnRun()}>${icon('edit')}Rename student</button>
     <hr>
-    <button class="item danger-item" data-action="delete-student" ${studentData(student)}>${icon('delete')}Mark deleted</button>
+    <button class="item danger-item" data-action="delete-student" ${studentData(student)} ${waitsOnRun()}>${icon('delete')}Mark deleted</button>
   </div>`;
 
 const rowHtml = (student: Student) => {
@@ -2059,7 +2081,7 @@ const rowHtml = (student: Student) => {
     ? `${iconButton('copy-link', 'copy', "Copy the folder's link", data)}${iconButton('browse', 'folderOpen', 'Browse the folder', data)}${openLink(folderWebUrl(student.folderId), 'Open the folder in CharmIQ')}`
     : '';
   const wideActions = student.deleted
-    ? `<button class="small" data-action="restore-student" ${data}>Restore</button>`
+    ? `<button class="small" data-action="restore-student" ${data} ${waitsOnRun()}>Restore</button>`
     : `${folderActions}<button class="small primary" data-action="sync-student" ${data} ${(busy || problem) ? 'disabled' : ''} ${problem ? `title="${esc(problem.message)}"` : ''}>Sync</button>${iconButton('row-menu', 'more', 'More', data)}`;
   const narrowActions = `${(student.folderId && !student.deleted) ? iconButton('copy-link', 'copy', "Copy the folder's link", data) : ''}<span class="chevron">${icon('chevronRight')}</span>`;
   return `
@@ -2130,10 +2152,10 @@ const studentSheetHtml = (student: Student) => {
     ${watchLinesHtml(student)}
     <div class="btn-row"><button data-action="copy-link" ${data}>${icon('copy')}Copy link</button><button data-action="browse" ${data}>${icon('folderOpen')}Browse</button>${openLink(folderWebUrl(student.folderId), 'Open the folder in CharmIQ', 'Open')}</div>` : '';
   const actions = student.deleted
-    ? `<div class="btn-row"><button class="primary" data-action="restore-student" ${data}>Restore</button></div>`
-    : `${((state.config.watchedFiles.length > 0) && student.folderId) ? `<button class="wide-button" data-action="mark-seen" ${data}>${icon('visibility')}I've seen everything</button>` : ''}
-       <div class="btn-row">${student.folderId ? `<button data-action="what-changed" ${data}>${icon('history')}What changed?</button>` : ''}<button class="primary" data-action="sync-student" ${data} ${(busy || problem) ? 'disabled' : ''}>${icon('sync')}Sync</button></div>
-       <div class="btn-row"><button data-action="rename-student" ${data}>${icon('edit')}Rename student</button><button class="danger-text" data-action="delete-student" ${data}>${icon('delete')}Mark deleted</button></div>`;
+    ? `<div class="btn-row"><button class="primary" data-action="restore-student" ${data} ${waitsOnRun()}>Restore</button></div>`
+    : `${((state.config.watchedFiles.length > 0) && student.folderId) ? `<button class="wide-button" data-action="mark-seen" ${data} ${waitsOnRun()}>${icon('visibility')}I've seen everything</button>` : ''}
+       <div class="btn-row">${student.folderId ? `<button data-action="what-changed" ${data} ${waitsOnRun()}>${icon('history')}What changed?</button>` : ''}<button class="primary" data-action="sync-student" ${data} ${(busy || problem) ? 'disabled' : ''}>${icon('sync')}Sync</button></div>
+       <div class="btn-row"><button data-action="rename-student" ${data} ${waitsOnRun()}>${icon('edit')}Rename student</button><button class="danger-text" data-action="delete-student" ${data} ${waitsOnRun()}>${icon('delete')}Mark deleted</button></div>`;
   return `
     ${sheetTitleHtml(whoHtml(student))}
     <div class="s-body">
@@ -2383,6 +2405,7 @@ const openBrowse = (student: Student) => {
 };
 
 const openWhatChanged = (student: Student) => {
+  if(refusedWhileBusy()) return;
   pushSheet({ kind: SheetKind.Changes, studentId: student.id });
   runChanges(student)/*opening it is asking*/;
 };
