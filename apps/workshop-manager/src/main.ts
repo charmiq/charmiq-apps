@@ -789,26 +789,31 @@ const searchProfiles = async (filter: TypeaheadProfileFilter): Promise<readonly 
 };
 
 type SearchSection = Readonly<{ label: string; tuples: readonly ProfileTuple[]; }>;
-type SearchResult = Readonly<{ sections: readonly SearchSection[]; unavailable: boolean; }>;
+/** a search's sections, or why none could run: the first refusal's own words */
+type SearchResult = Readonly<{ sections: readonly SearchSection[]; failure: string | null/*a search ran*/; }>;
 // the active Company's Members, and an exact-email fall-through when that section
 // comes up empty (or the active account is Personal). a search the bridge refused
-// (the method is not exposed, or consent was refused) reports unavailable, never
-// "no User found"
+// (the method is not exposed, or consent was refused) reports the refusal's own words,
+// never "no User found"
 const searchUserSections = async (query: string): Promise<SearchResult> => {
   const sections: SearchSection[] = [];
-  let attempts = 0, failures = 0;
+  let attempts = 0, failures = 0, firstFailure: string | null = null/*none failed*/;
   const trySection = async (label: string, filter: TypeaheadProfileFilter, pick = (tuples: readonly ProfileTuple[]) => tuples) => {
     attempts++;
     try {
       const tuples = pick(await searchProfiles(filter));
       if(tuples.length > 0) sections.push({ label, tuples });
-    } catch { failures++; }
+    } catch(error) {
+      failures++;
+      firstFailure ??= errorMessage(error);
+      console.warn(`User search (${label}) failed`, error);
+    }
   };
   const active = signedInUser?.organizations.find(organization => (organization.id === signedInUser?.activeOrganizationId));
   if(active?.type === 'organization') await trySection(active.name || 'Company', { query, organizationId: active.id, limit: TYPEAHEAD_LIMIT });
   // an unscoped search filtered to the exact address
   if(sections.length < 1) await trySection('Exact email match', { query, limit: TYPEAHEAD_LIMIT * 2 }, tuples => tuples.filter(({ obj }) => sameEmail(obj?.email, query)));
-  return { sections, unavailable: (attempts > 0) && (failures === attempts) };
+  return { sections, failure: ((attempts > 0) && (failures === attempts)) ? firstFailure : null/*a search ran*/ };
 };
 
 // the Platform User with exactly this email, or `null` when there is none; a search
@@ -827,14 +832,14 @@ const attachUserTypeahead = (input: HTMLInputElement, menu: HTMLElement, onSelec
   let debounceTimer: ReturnType<typeof setTimeout> | undefined = undefined/*no search waiting*/;
   let requestSequence = 0;
   const closeMenu = () => { menu.style.display = 'none'; menu.innerHTML = ''; };
-  const renderMenu = ({ sections, unavailable }: SearchResult, query: string) => {
+  const renderMenu = ({ sections, failure }: SearchResult, query: string) => {
     if(!query) { closeMenu(); return; }
     menu.style.display = 'block';
     // flip above the input when the space below cannot fit the menu's max height
     const anchor = input.getBoundingClientRect();
     const spaceBelow = window.innerHeight - anchor.bottom;
     menu.classList.toggle('above', (spaceBelow < 340/*max-height + margin*/) && (anchor.top > spaceBelow));
-    if(unavailable) { menu.innerHTML = `<div class="typeahead-empty">User search is unavailable — the platform has not exposed user search to this application</div>`; return; }
+    if(failure !== null) { menu.innerHTML = `<div class="typeahead-empty">User search failed: ${esc(failure)}</div>`; return; }
     if(sections.length < 1) { menu.innerHTML = `<div class="typeahead-empty">No Platform User found${query.includes('@') ? '' : ' — try the exact email address'}</div>`; return; }
     menu.innerHTML = sections.map(section => `
       <div class="typeahead-section">${esc(section.label)}</div>
