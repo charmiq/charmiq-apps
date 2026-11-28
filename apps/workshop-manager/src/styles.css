@@ -294,7 +294,9 @@ button.flag { background: transparent; padding: 0; font: inherit; font-size: 12p
   .settings-button { width: 38px; height: 38px; border-radius: 50%; padding: 0; background: var(--gray-100); }
   .settings-button svg.mi { width: 22px; height: 22px; }
   .card-body { padding: 0; flex: 1 1 auto; }
-  .roster-scroll { flex: 1 1 auto; display: flex; flex-direction: column; }
+  /* a block scroller: its rows keep their own height however many there are (as flex
+     items they shrank to fit the screen, piling onto each other) */
+  .roster-scroll { flex: 1 1 auto; }
   /* flat rows on the page, a hairline between them, as Synth Jukebox's Library */
   .row { display: flex; gap: 4px 10px; background: transparent; border-radius: 0; border-bottom: 1px solid var(--gray-200); padding: 12px 2px; min-height: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .row:active { background: var(--gray-100); }
