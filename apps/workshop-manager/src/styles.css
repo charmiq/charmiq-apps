@@ -209,7 +209,8 @@ button.flag:hover { background: transparent; color: var(--danger); }
 .bottom-bar { flex: none; display: flex; gap: 10px; }
 .bottom-bar button { flex: 1 1 0; height: 46px; font-size: 15px; font-weight: 600; }
 @media (max-width: 640px) {
-  body { padding: 12px 12px 16px; }
+  /* clear of the status bar, the rounded corners and the home indicator (iPhone's safe areas) */
+  body { padding: calc(12px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
   .card { background: transparent; box-shadow: none; }
   .roster-card { flex: 1 1 auto; }
   .card-header { padding: 4px 2px 8px; border-bottom: none; }
@@ -231,7 +232,8 @@ button.flag:hover { background: transparent; color: var(--danger); }
 }
 
 /* == Sheets ====================================================================== */
-/* a dialog on a desktop, a sheet from the bottom on a phone */
+/* a dialog on a desktop, a sheet from the bottom on a phone; on a phone a sheet that
+   takes typing drops from the top instead, where the keyboard never covers it */
 .scrim { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.45); z-index: 100; }
 .sheet {
   position: fixed; z-index: 101; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -240,7 +242,10 @@ button.flag:hover { background: transparent; color: var(--danger); }
   display: flex; flex-direction: column;
 }
 @media (max-width: 640px) {
-  .sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100vh - 40px); border-radius: 16px 16px 0 0; }
+  .sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: calc(100vh - 40px); border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .sheet.from-top { top: 0; bottom: auto; border-radius: 0 0 16px 16px; padding-top: env(safe-area-inset-top, 0px); padding-bottom: 0; }
+  .sheet.from-top .grab { display: none; }
 }
 .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--gray-200); margin: 8px auto 0; flex: none; }
 .s-title { display: flex; align-items: center; gap: 6px; padding: 12px 12px 8px 16px; flex: none; min-width: 0; }
@@ -296,6 +301,8 @@ button.line-button:hover { background: var(--gray-50); }
 /* inside a sheet the menu takes its place in the flow: the sheet scrolls, never clips it */
 .sheet .typeahead-menu { position: static; margin-top: 6px; box-shadow: none; border: 1px solid var(--gray-200); }
 .typeahead-menu.above { top: auto; bottom: calc(100% + 6px); }
+/* on a phone a menu under a field ends above where the keyboard rises (the frame does not shrink for it) */
+@media (max-width: 640px) { .typeahead-menu { max-height: 200px; } }
 .typeahead-section { font-size: 12px; font-weight: 600; color: var(--gray-500); padding: 4px 8px; }
 .typeahead-item { padding: 6px 8px; border-radius: 6px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .typeahead-item:hover, .typeahead-item.focused { background: var(--gray-100); }
@@ -339,7 +346,9 @@ button.line-button:hover { background: var(--gray-50); }
 }
 /* on a phone the toasts stand over the bottom bar and under a sheet (a toast never covers what a person taps); the newest two show, the rest wait behind them */
 @media (max-width: 640px) {
-  #toasts { left: 12px; right: 12px; bottom: 76px; max-width: none; z-index: 90; }
+  #toasts { left: calc(12px + env(safe-area-inset-left, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); max-width: none; z-index: 90; }
+  /* a confirmation that takes typing stands at the top, above the keyboard */
+  .modal-overlay { align-items: flex-start; padding-top: calc(24px + env(safe-area-inset-top, 0px)); }
   #toasts .toast:nth-last-child(n+3) { display: none; }
 }
 .toast {
@@ -354,3 +363,15 @@ button.line-button:hover { background: var(--gray-50); }
 .toast.error { background: var(--danger); }
 .toast button.icon { color: rgba(255, 255, 255, 0.8); flex-shrink: 0; padding: 2px; }
 .toast button.icon:hover { background: rgba(255, 255, 255, 0.15); color: white; }
+
+/* == Phone ======================================================================= */
+/* last, so each overrides the rule it names whatever its place above */
+@media (max-width: 640px) {
+  /* iOS zooms into a field whose text is under 16px as it takes focus */
+  input[type="text"], .field input[type="text"] { font-size: 16px; }
+  /* a setting's label above its value, and an edit's buttons beneath its field */
+  .cfg-row { flex-wrap: wrap; }
+  .cfg-row .k { width: 100%; padding-top: 0; }
+  .cfg-edit-line { flex-wrap: wrap; }
+  .cfg-edit-line input[type="text"] { flex: 1 1 100%; }
+}

@@ -37,6 +37,9 @@ const WATCHED_FILE_CAP = 3;
 const TOAST_MS = 6000;
 // a window this narrow takes the phone layout (a list, sheets, a bottom bar)
 const NARROW_QUERY = '(max-width: 640px)';
+// the page's background behind App mode's status bar, for each of the document's
+// modes: the roster's own (`--gray-50`), one look in both
+const TOP_COLOR = { light: '#f9fafb', dark: '#f9fafb' } as const;
 
 // .. Icons .......................................................................
 // Material Icons paths
@@ -2273,10 +2276,13 @@ const sheetBodyHtml = (sheet: Sheet) => {
   return changesSheetHtml(student);
 };
 
+// the sheets that take typing: on a phone they drop from the top, where the keyboard
+// never covers them (App mode's frame does not shrink as the keyboard rises)
+const TYPING_SHEETS: ReadonlySet<SheetKind> = new Set([SheetKind.AddStudent, SheetKind.RenameStudent, SheetKind.Settings]);
 const sheetHtml = () => {
   const sheet = topSheet();
   if(!sheet) return '';
-  return `<div class="scrim" data-action="close-all-sheets"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab narrow-only"></div>${sheetBodyHtml(sheet)}</div>`;
+  return `<div class="scrim" data-action="close-all-sheets"></div><div class="sheet${TYPING_SHEETS.has(sheet.kind) ? ' from-top' : ''}" role="dialog" aria-modal="true"><div class="grab narrow-only"></div>${sheetBodyHtml(sheet)}</div>`;
 };
 
 // -- Page ------------------------------------------------------------------------
@@ -2461,6 +2467,7 @@ const bindInputs = () => {
 const boot = async () => {
   render()/*the loading shell*/;
   if(!window.charmiq) return;
+  platform().page.setTopColor(TOP_COLOR)/*App mode's status bar continues the page*/;
 
   try { services.command = await platform().discover<CharmIQCommandService>('charmiq.service.command'); }
   catch { services.command = null/*syncing is disabled: the banner says so*/; }

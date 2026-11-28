@@ -90,6 +90,16 @@ export type ApplicationUser = Readonly<{
   entitlements: Readonly<{ [feature: string]: ApplicationEntitlement | undefined; }>;
 }>;
 
+// == Page ========================================================================
+/** a color for each of the document's modes: opaque hex, `#rgb` or `#rrggbb` */
+export type PageTopColor = Readonly<{ light: string; dark: string; }>;
+export interface PageAPI {
+  /** asks App mode's page to paint `color` behind the Application, for the
+   *  document's mode: the status bar's color on an installed iPhone app. The latest
+   *  request wins; nothing is answered */
+  setTopColor(color: PageTopColor): void;
+}
+
 // == Bridge ======================================================================
 /** the members of `window.charmiq` the Workshop Manager calls */
 export interface CharmIQAPI {
@@ -98,6 +108,7 @@ export interface CharmIQAPI {
   discover: DiscoverCapability;
   exportCommands: ExportCommands;
   mcp: CharmIQMcpAPI;
+  page: PageAPI;
   /** the signed-in User, then each change; `null` when no one is signed in */
   user$: () => Observable<ApplicationUser | null>;
 }
