@@ -2388,7 +2388,7 @@ const onClick = (event: MouseEvent) => {
   else if(action === 'what-changed') { if(student) openWhatChanged(student); }
   else if(action === 'check-again') { if(student) runChanges(student); }
   else if(action === 'mark-seen') { menuFor = null/*closes*/; render(); if(student) markSeen(student.id); }
-  else if(action === 'rename-student') { if(student) pushSheet({ kind: SheetKind.RenameStudent, studentId: student.id }); }
+  else if(action === 'rename-student') { if(student) { pushSheet({ kind: SheetKind.RenameStudent, studentId: student.id }); inputById('rename-input')?.select()/*focuses it, the name selected to type over*/; } }
   else if(action === 'save-rename') { if(student) saveStudentRename(student.id, inputById('rename-input')?.value ?? ''); }
   else if(action === 'delete-student') { menuFor = null/*closes*/; render(); if(student) markStudentDeleted(student.id, true); }
   else if(action === 'restore-student') { if(student) markStudentDeleted(student.id, false); }

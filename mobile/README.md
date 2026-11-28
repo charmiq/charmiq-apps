@@ -39,6 +39,7 @@ Share your copy with each person who should have it, as an **Editor** for anyone
   - **The keyboard:** App mode's frame fills the screen and does not shrink when the keyboard rises, so the keyboard covers whatever is pinned to the bottom. A sheet or dialog that takes typing opens from the top (or the middle, if it is short); a field at the bottom of a sheet sits behind the keyboard.
   - **No zoom on focus:** iOS zooms the page into a field whose text is under 16px. Give every field 16px text on a phone, and use Tick List's viewport: `width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover`.
   - **Light and dark:** the frame's `prefers-color-scheme` follows the document's mode, not the phone's; style both (`@media (prefers-color-scheme: dark)`), and give `setTopColor` both colors.
+  - **A sheet that takes typing focuses its field** in the same tap that opens it (iOS raises the keyboard only inside a tap); a field holding a value to change (a name to rename) has it selected, so typing replaces it.
   - **What a field takes:** a field for an email, an account, a link or exact text turns off iOS's help (`autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="off"`); a name takes `autocapitalize="words"`.
   - **Layout at 390px wide:** a label beside its field leaves the field no room. Stack the label above, and put a field's buttons beneath it.
 - **A game:**
