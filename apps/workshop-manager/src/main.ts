@@ -2354,6 +2354,15 @@ const sheetBodyHtml = (sheet: Sheet) => {
 // never covers them (App mode's frame does not shrink as the keyboard rises)
 const TYPING_SHEETS: ReadonlySet<SheetKind> = new Set([SheetKind.AddStudent, SheetKind.RenameStudent, SheetKind.Settings]);
 // paints App mode's status bar for what the screen shows now (the latest request wins)
+// a redraw replaces every looping glyph (a spinner, a shimmer, a running Sync's arrows),
+// whose animation would start over: each runs as though it began with the page instead,
+// so it carries on where the one it replaced stood
+const LOOPING_ANIMATIONS: ReadonlySet<string> = new Set(['spin', 'shimmer'/*SEE: styles.css*/]);
+const keepLoopsInStep = () => {
+  if(typeof document.getAnimations !== 'function') return/*no Web Animations: each loop restarts with its redraw*/;
+  for(const animation of document.getAnimations()) if((animation instanceof CSSAnimation) && LOOPING_ANIMATIONS.has(animation.animationName)) animation.startTime = 0/*the page's start*/;
+};
+
 const paintTop = () => {
   if(!window.charmiq) return/*no bridge: no App mode*/;
   const sheet = topSheet();
@@ -2409,6 +2418,7 @@ const render = () => {
       <button class="primary${syncButtonClass(syncsAll())}" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''}>${syncGlyph(syncsAll())}${syncsAll() ? 'Syncing…' : 'Sync All'}</button>
     </div>`;
   elementById('sheet').innerHTML = sheetHtml();
+  keepLoopsInStep();
   paintTop();
 
   const roster = app.querySelector('.roster-scroll');
