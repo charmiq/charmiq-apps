@@ -12,6 +12,7 @@ The Workshop Manager is one Folder Application: its manifest stands at the folde
 | [`src/main.ts`](charmiq://./src/main.ts) | State, the sync engine, watched files, the commands and the page |
 | [`src/charmiq.d.ts`](charmiq://./src/charmiq.d.ts) | The part of the bridge and the CharmIQ services the app uses, typed |
 | [`src/styles.css`](charmiq://./src/styles.css) | One layout for every width; under 640px a list, sheets and a bottom bar |
+| [`icon.svg`](charmiq://./icon.svg) | The Home Screen icon's source; Document Properties → Home Screen takes [`icon-512.png`](charmiq://./icon-512.png), the square 512×512 PNG made from it |
 
 
 ## State (`appState`)
