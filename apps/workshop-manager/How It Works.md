@@ -7,9 +7,10 @@ The Workshop Manager is one Folder Application: its manifest stands at the folde
 
 | File | Role |
 |---|---|
-| [`manifest.json`](charmiq://./manifest.json) | Identity, scopes, the advertised commands, the `/shared` mount and the rxjs import |
+| [`manifest.json`](charmiq://./manifest.json) | Identity, scopes, the advertised commands and the rxjs import; it mounts nothing, so a copy of the Folder runs wherever it is placed |
 | [`src/index.html`](charmiq://./src/index.html) | The page: the roster, its sheets, the toasts |
 | [`src/main.ts`](charmiq://./src/main.ts) | State, the sync engine, watched files, the commands and the page |
+| [`src/charmiq.d.ts`](charmiq://./src/charmiq.d.ts) | The part of the bridge and the CharmIQ services the app uses, typed |
 | [`src/styles.css`](charmiq://./src/styles.css) | One layout for every width; under 640px a list, sheets and a bottom bar |
 
 

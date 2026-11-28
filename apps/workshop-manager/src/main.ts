@@ -1,7 +1,6 @@
 import { BehaviorSubject } from 'rxjs';
 
-import type { ApplicationUser, CharmIQAPI, Observable } from '../../../shared/charmiq';
-import type { CharmIQCommandService, CharmIQUserProfileService, ProfileTuple, TypeaheadProfileFilter } from '../../../shared/charmiq-services';
+import type { ApplicationUser, CharmIQAPI, CharmIQCommandService, CharmIQUserProfileService, Observable, ProfileTuple, TypeaheadProfileFilter } from './charmiq';
 
 // Workshop Manager: two configured Folders (Template, Classroom), a student roster,
 // and a per-student sync of the Template tree (a student's first sync clones it, each
