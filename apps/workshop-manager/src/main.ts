@@ -37,9 +37,16 @@ const WATCHED_FILE_CAP = 3;
 const TOAST_MS = 6000;
 // a window this narrow takes the phone layout (a list, sheets, a bottom bar)
 const NARROW_QUERY = '(max-width: 640px)';
-// the page's background behind App mode's status bar, for each of the document's
-// modes: the roster's own (`--gray-50` in each)
-const TOP_COLOR = { light: '#ffffff', dark: '#000000' } as const;
+// App mode's status bar takes the color of what stands under it, in each of the
+// document's modes: the page (`--gray-50`), a sheet dropped from the top
+// (`--surface`), or the page dimmed by a sheet's scrim (.45 of #111827) or a
+// confirmation's (.5)
+const TOP_COLORS = {
+  page: { light: '#ffffff', dark: '#000000' },
+  topSheet: { light: '#ffffff', dark: '#1c1c1e' },
+  sheetScrim: { light: '#94979e', dark: '#080b12' },
+  confirmScrim: { light: '#888b93', dark: '#090c14' },
+} as const;
 
 // .. Icons .......................................................................
 // Material Icons paths
@@ -758,11 +765,12 @@ const confirmModal = ({ title, bodyHtml, confirmLabel = 'Confirm', cancelLabel =
   const input = overlay.querySelector<HTMLInputElement>('.type-confirm input');
   if(!confirmButton || !cancelButton) { resolve(false); return; }
   if(input && typeToConfirm) input.addEventListener('input', () => { confirmButton.disabled = (input.value.trim().toLowerCase() !== typeToConfirm.toLowerCase()); });
-  const close = (confirmed: boolean) => { overlay.remove(); resolve(confirmed); };
+  const close = (confirmed: boolean) => { overlay.remove(); paintTop(); resolve(confirmed); };
   cancelButton.addEventListener('click', () => close(false));
   confirmButton.addEventListener('click', () => close(true));
   overlay.addEventListener('click', (event) => { if(event.target === overlay) close(false); });
   document.body.appendChild(overlay);
+  paintTop();
   (input ?? confirmButton).focus();
 });
 
@@ -2287,6 +2295,17 @@ const sheetBodyHtml = (sheet: Sheet) => {
 // the sheets that take typing: on a phone they drop from the top, where the keyboard
 // never covers them (App mode's frame does not shrink as the keyboard rises)
 const TYPING_SHEETS: ReadonlySet<SheetKind> = new Set([SheetKind.AddStudent, SheetKind.RenameStudent, SheetKind.Settings]);
+// paints App mode's status bar for what the screen shows now (the latest request wins)
+const paintTop = () => {
+  if(!window.charmiq) return/*no bridge: no App mode*/;
+  const sheet = topSheet();
+  const color = document.querySelector('.modal-overlay') ? TOP_COLORS.confirmScrim
+    : !sheet ? TOP_COLORS.page
+    : (isNarrow() && TYPING_SHEETS.has(sheet.kind)) ? TOP_COLORS.topSheet
+    : TOP_COLORS.sheetScrim;
+  platform().page.setTopColor(color);
+};
+
 const sheetHtml = () => {
   const sheet = topSheet();
   if(!sheet) return '';
@@ -2333,6 +2352,7 @@ const render = () => {
       <button class="primary" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''}>${icon('sync')}${busy ? 'Syncing…' : 'Sync All'}</button>
     </div>`;
   elementById('sheet').innerHTML = sheetHtml();
+  paintTop();
 
   const roster = app.querySelector('.roster-scroll');
   if(roster) roster.scrollTop = rosterTop;
@@ -2475,7 +2495,6 @@ const bindInputs = () => {
 const boot = async () => {
   render()/*the loading shell*/;
   if(!window.charmiq) return;
-  platform().page.setTopColor(TOP_COLOR)/*App mode's status bar continues the page*/;
 
   try { services.command = await platform().discover<CharmIQCommandService>('charmiq.service.command'); }
   catch { services.command = null/*syncing is disabled: the banner says so*/; }
