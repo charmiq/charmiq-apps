@@ -87,6 +87,17 @@ enum ConfigField {
 }
 type FolderField = ConfigField.Template | ConfigField.Classroom;
 
+/** the work that holds the one-at-a-time lock */
+enum BusyKind {
+  /** Sync All: every active student, one after another */
+  SyncAll = 'syncAll',
+  /** one student's sync */
+  SyncStudent = 'syncStudent',
+  /** a student's rename */
+  Rename = 'rename',
+}
+type SyncKind = BusyKind.SyncAll | BusyKind.SyncStudent;
+
 /** a roster column the table sorts by */
 enum SortKey {
   Name = 'name',
@@ -350,7 +361,8 @@ const services: { command: CharmIQCommandService | null; userProfile: CharmIQUse
 let signedInUser: ApplicationUser | null = null/*not told yet, or no one: the user search covers exact email addresses*/;
 let editingField: ConfigField | null = null/*no configuration editor open*/;
 let editError: string | null = null/*the open editor's value is acceptable*/;
-let busyStudentId: string | null = null/*no sync or rename running (one at a time)*/;
+/** the work holding the lock (one at a time), and the student it works on now */
+let busy: Readonly<{ kind: BusyKind; studentId: string; }> | null = null/*no sync or rename running*/;
 /** what a row shows while work on it runs: a label, and how far along when it counts */
 type Progress = Readonly<{ label: string; done?: number; total?: number; }>;
 const progressText = new Map<string/*student id*/, Progress>();
@@ -436,7 +448,7 @@ const esc = (value: unknown) => String(value ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-const icon = (name: IconName) => `<svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+const icon = (name: IconName, className = ''/*none beyond the glyph's own*/) => `<svg class="mi${className ? ` ${className}` : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
 
 // a failure's message: bridge errors arrive as Errors or as plain records
 const errorMessage = (error: unknown): string => {
@@ -747,7 +759,7 @@ const activeStudentIds = () => sortedStudents().filter(student => !student.delet
 // == Toasts ======================================================================
 // a person's action that waits on the run holding the lock says so, and does nothing
 const refusedWhileBusy = () => {
-  if(busyStudentId === null) return false;
+  if(busy === null) return false;
   toast('A sync or rename is running: try again when it finishes.', { error: true });
   return true;
 };
@@ -1348,13 +1360,13 @@ const toastReport = (name: string, report: SyncReport) => {
 // and Sync All are the same run over different rosters. an interactive run asks the
 // person about edited copies; a command's run leaves them and reports them. answers
 // what happened: a refusal names its reason, nothing having run
-const runSync = async (studentIds: readonly string[], interactive: boolean): Promise<SyncRun> => {
-  if(busyStudentId) return { refused: BUSY_REASON };
+const runSync = async (studentIds: readonly string[], kind: SyncKind, interactive: boolean): Promise<SyncRun> => {
+  if(busy) return { refused: BUSY_REASON };
   if(studentIds.length < 1) { toast('No active students to sync'); return { refused: 'there are no active students to sync' }; }
   const problem = configProblem();
   const { templateFolderId, classroomFolderId } = state.config;
   if(problem || !templateFolderId || !classroomFolderId) { const message = problem?.message ?? 'the workshop is not configured'; toast(message, { error: true }); return { refused: message }; }
-  busyStudentId = studentIds[0];
+  busy = { kind, studentId: studentIds[0] };
   try {
     setProgress(studentIds[0], { label: 'Reading the Template' });
     let gathered: TemplateGather;
@@ -1370,7 +1382,7 @@ const runSync = async (studentIds: readonly string[], interactive: boolean): Pro
     if(notCopyable.length > 0) toast(`${notCopyable.length} not copyable (ignored): ${notCopyable.join(', ')}`);
     const students: StudentSyncReport[] = [];
     for(const studentId of studentIds) {
-      busyStudentId = studentId;
+      busy = { kind, studentId };
       const report = await syncStudent(studentId, gathered, classroomFolderId, interactive);
       const student = state.students.find(candidate => (candidate.id === studentId));
       if(report) students.push({ student: student?.name ?? studentId, email: student?.email ?? '', ...report });
@@ -1379,13 +1391,13 @@ const runSync = async (studentIds: readonly string[], interactive: boolean): Pro
   } finally {
     // NOTE: the busy flag clears before the render that setProgress runs: the other
     //       order leaves every button drawn disabled with no render to follow
-    busyStudentId = null/*the run is over*/;
+    busy = null/*the run is over*/;
     setProgress(studentIds[0], null/*the row's resting state*/);
   }
 };
 
-const syncStudentNow = (studentId: string) => runSync([studentId], true/*a person clicked*/);
-const syncAll = () => runSync(activeStudentIds(), true/*a person clicked*/);
+const syncStudentNow = (studentId: string) => runSync([studentId], BusyKind.SyncStudent, true/*a person clicked*/);
+const syncAll = () => runSync(activeStudentIds(), BusyKind.SyncAll, true/*a person clicked*/);
 
 // == Config Actions ==============================================================
 type FolderFieldSpec = Readonly<{
@@ -1556,8 +1568,8 @@ const markStudentDeleted = async (studentId: string, deleted: boolean) => {
 const renameStudentTo = async (studentId: string, newName: string) => {
   const student = state.students.find(candidate => (candidate.id === studentId));
   if(!student) throw new Error('that student is no longer in the roster');
-  if(busyStudentId) throw new Error(BUSY_REASON);
-  busyStudentId = studentId;
+  if(busy) throw new Error(BUSY_REASON);
+  busy = { kind: BusyKind.Rename, studentId };
   setProgress(studentId, { label: 'Renaming' });
   try {
     let folderName = student.folderName;
@@ -1576,7 +1588,7 @@ const renameStudentTo = async (studentId: string, newName: string) => {
     toast(`${student.name} renamed to ${newName} — ${folderNote}`);
     return folderNote;
   } finally {
-    busyStudentId = null/*the rename is over*/;
+    busy = null/*the rename is over*/;
     setProgress(studentId, null/*the row's resting state*/);
   }
 };
@@ -1867,7 +1879,7 @@ const getConfigCommand: CommandHandler = () => {
 // makes the roster match a list of people (SEE: rosterMatching). a list naming no
 // address, or a user search that could not run for anyone, changes nothing
 const syncRosterCommand: CommandHandler = async (args) => {
-  if(busyStudentId) throw new Error(BUSY_REASON);
+  if(busy) throw new Error(BUSY_REASON);
   const { entries, invalid } = parseRosterList(args?.list);
   if(entries.length < 1) throw new Error('the list names no email addresses; nothing was changed (a list naming no one would remove every student)');
   const looked = await mapPool(entries, POOL_LIMIT, async (entry): Promise<LookedUpEntry> => {
@@ -1900,7 +1912,7 @@ const addStudentCommand: CommandHandler = async (args) => {
 };
 
 const removeStudentCommand: CommandHandler = async (args) => {
-  if(busyStudentId) throw new Error(BUSY_REASON);
+  if(busy) throw new Error(BUSY_REASON);
   const student = resolveStudent(args?.student);
   if(student.deleted) return { outcome: 'already deleted', name: student.name, email: student.email };
   await setStudentDeleted(student.id, true);
@@ -1919,7 +1931,7 @@ const renameStudentCommand: CommandHandler = async (args) => {
 const syncStudentCommand: CommandHandler = async (args) => {
   const student = resolveStudent(args?.student);
   if(student.deleted) throw new Error(`${student.name} is deleted; addStudent with their email restores them`);
-  const run = await runSync([student.id], false/*no person to ask*/);
+  const run = await runSync([student.id], BusyKind.SyncStudent, false/*no person to ask*/);
   if('refused' in run) throw new Error(run.refused);
   return { notCopyable: run.notCopyable, ...run.students[0] };
 };
@@ -1960,7 +1972,7 @@ const checkWatchedFilesCommand: CommandHandler = async () => {
 };
 
 const syncAllCommand: CommandHandler = async () => {
-  const run = await runSync(activeStudentIds(), false/*no person to ask*/);
+  const run = await runSync(activeStudentIds(), BusyKind.SyncAll, false/*no person to ask*/);
   if('refused' in run) throw new Error(run.refused);
   return run;
 };
@@ -2081,19 +2093,25 @@ const statusHtml = (student: Student) => {
 // -- Roster ----------------------------------------------------------------------
 // while a sync or rename runs, what reads or writes a student's folder or record waits
 // (the run holds the one lock): it shows disabled, and refuses if a tap lands anyway
-const waitsOnRun = () => (busyStudentId !== null) ? 'disabled' : '';
+const waitsOnRun = () => (busy !== null) ? 'disabled' : '';
+
+// the Sync that runs turns its arrows and stands at full strength, though it takes no
+// tap: a student's while a sync works on them (theirs or Sync All's), Sync All's for its run
+const syncsStudent = (student: Student) => !!busy && (busy.kind !== BusyKind.Rename) && (busy.studentId === student.id);
+const syncsAll = () => (busy?.kind === BusyKind.SyncAll);
+const syncButtonClass = (running: boolean) => running ? ' running' : '';
+const syncGlyph = (running: boolean) => icon('sync', running ? 'spin' : ''/*at rest*/);
 
 const rowMenuHtml = (student: Student) => `
   <div class="menu" role="menu">
-    <button class="item" data-action="what-changed" ${studentData(student)} ${(student.folderId && !busyStudentId) ? '' : 'disabled'}>${icon('history')}What changed?</button>
-    ${(state.config.watchedFiles.length > 0) ? `<button class="item" data-action="mark-seen" ${studentData(student)} ${(student.folderId && !busyStudentId) ? '' : 'disabled'}>${icon('visibility')}I've seen everything</button>` : ''}
+    <button class="item" data-action="what-changed" ${studentData(student)} ${(student.folderId && !busy) ? '' : 'disabled'}>${icon('history')}What changed?</button>
+    ${(state.config.watchedFiles.length > 0) ? `<button class="item" data-action="mark-seen" ${studentData(student)} ${(student.folderId && !busy) ? '' : 'disabled'}>${icon('visibility')}I've seen everything</button>` : ''}
     <button class="item" data-action="rename-student" ${studentData(student)} ${waitsOnRun()}>${icon('edit')}Rename student</button>
     <hr>
     <button class="item danger-item" data-action="delete-student" ${studentData(student)} ${waitsOnRun()}>${icon('delete')}Mark deleted</button>
   </div>`;
 
 const rowHtml = (student: Student) => {
-  const busy = (busyStudentId !== null);
   const problem = configProblem();
   const data = studentData(student);
   const folderActions = (student.folderId && !student.deleted)
@@ -2161,7 +2179,6 @@ const watchLinesHtml = (student: Student) => state.config.watchedFiles.map(file 
 }).join('');
 
 const studentSheetHtml = (student: Student) => {
-  const busy = (busyStudentId !== null);
   const problem = configProblem();
   const data = studentData(student);
   const outOfSync = outOfSyncEntriesOf(student).length;
@@ -2173,7 +2190,7 @@ const studentSheetHtml = (student: Student) => {
   const actions = student.deleted
     ? `<div class="btn-row"><button class="primary" data-action="restore-student" ${data} ${waitsOnRun()}>Restore</button></div>`
     : `${((state.config.watchedFiles.length > 0) && student.folderId) ? `<button class="wide-button" data-action="mark-seen" ${data} ${waitsOnRun()}>${icon('visibility')}I've seen everything</button>` : ''}
-       <div class="btn-row">${student.folderId ? `<button data-action="what-changed" ${data} ${waitsOnRun()}>${icon('history')}What changed?</button>` : ''}<button class="primary" data-action="sync-student" ${data} ${(busy || problem) ? 'disabled' : ''}>${icon('sync')}Sync</button></div>
+       <div class="btn-row">${student.folderId ? `<button data-action="what-changed" ${data} ${waitsOnRun()}>${icon('history')}What changed?</button>` : ''}<button class="primary${syncButtonClass(syncsStudent(student))}" data-action="sync-student" ${data} ${(busy || problem) ? 'disabled' : ''}>${syncGlyph(syncsStudent(student))}${syncsStudent(student) ? 'Syncing…' : 'Sync'}</button></div>
        <div class="btn-row"><button data-action="rename-student" ${data} ${waitsOnRun()}>${icon('edit')}Rename student</button><button class="danger-text" data-action="delete-student" ${data} ${waitsOnRun()}>${icon('delete')}Mark deleted</button></div>`;
   return `
     ${sheetTitleHtml(whoHtml(student))}
@@ -2367,14 +2384,13 @@ const render = () => {
   const problem = configProblem();
   const active = state.students.filter(student => !student.deleted).length;
   const deleted = state.students.length - active;
-  const busy = (busyStudentId !== null);
   app.innerHTML = `
     ${services.command ? '' : `<div class="banner error">The Command service is unavailable — syncing is disabled. Check the application's granted permissions and reload.</div>`}
     <div class="card roster-card">
       <div class="card-header">
         <h2>Students</h2>
         <span class="sub wide-only">${active} active${(deleted > 0) ? ` · ${deleted} deleted` : ''}</span>
-        <button class="small wide-only" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''} title="${esc(problem?.message ?? 'Sync every active student, one at a time')}">${icon('sync')}Sync All</button>
+        <button class="small wide-only${syncButtonClass(syncsAll())}" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''} title="${esc(problem?.message ?? 'Sync every active student, one at a time')}">${syncGlyph(syncsAll())}${syncsAll() ? 'Syncing…' : 'Sync All'}</button>
         <button class="small settings-button" data-action="open-settings" title="Settings">${icon('settings')}<span class="wide-only">Settings</span></button>
       </div>
       <div class="summary narrow-only">${summaryHtml(active)}</div>
@@ -2390,7 +2406,7 @@ const render = () => {
     </div>
     <div class="bottom-bar narrow-only">
       <button data-action="open-add-student">${icon('personAdd')}Add student</button>
-      <button class="primary" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''}>${icon('sync')}${busy ? 'Syncing…' : 'Sync All'}</button>
+      <button class="primary${syncButtonClass(syncsAll())}" data-action="sync-all" ${(busy || problem) ? 'disabled' : ''}>${syncGlyph(syncsAll())}${syncsAll() ? 'Syncing…' : 'Sync All'}</button>
     </div>`;
   elementById('sheet').innerHTML = sheetHtml();
   paintTop();

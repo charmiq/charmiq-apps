@@ -153,9 +153,13 @@ svg.mi { width: 18px; height: 18px; fill: currentColor; vertical-align: middle; 
 .bar { display: block; width: 100%; height: 4px; border-radius: 2px; background: var(--gray-100); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.3s ease; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* a running Sync: its arrows turn the way they point, and the button stays at full
+   strength though it takes no tap */
+svg.mi.spin { animation: spin 1.6s linear infinite reverse; }
+button.running:disabled { opacity: 1; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .spinner, .progress-label { animation: none; }
+  .spinner, .progress-label, svg.mi.spin { animation: none; }
   .progress-label { color: var(--gray-900); background: none; }
 }
 .warn { color: var(--warn); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
@@ -444,8 +448,12 @@ button.line-button { width: 100%; background: transparent; padding: 9px 0; justi
   /* iOS zooms into a field whose text is under 16px as it takes focus */
   input[type="text"], .field input[type="text"] { font-size: 16px; }
   /* a setting's label above its value, and an edit's buttons beneath its field */
-  .cfg-row { flex-wrap: wrap; }
+  .cfg-row { flex-wrap: wrap; column-gap: 0/*the buttons' own 44pt spaces them*/; }
   .cfg-row .k { width: 100%; padding-top: 0; }
+  /* a value starts at half the line, never its text's width: too wide to share the
+     label's line, narrow enough to share its own with up to four buttons (4 × 44pt), and
+     it grows into what they leave, so a long name truncates beside them */
+  .cfg-row .v { flex: 1 1 50%; }
   .cfg-edit-line { flex-wrap: wrap; }
   .cfg-edit-line input[type="text"] { flex: 1 1 100%; }
   /* a finger needs 44pt: each icon button takes it, its glyph centered, and stands
