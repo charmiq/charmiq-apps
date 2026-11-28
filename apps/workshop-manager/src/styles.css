@@ -445,4 +445,8 @@ button.line-button:hover { background: var(--gray-50); }
   .cfg-row .k { width: 100%; padding-top: 0; }
   .cfg-edit-line { flex-wrap: wrap; }
   .cfg-edit-line input[type="text"] { flex: 1 1 100%; }
+  /* a finger needs 44pt: each icon button takes it, its glyph centered, and stands
+     apart from the row's chevron so a tap lands on the one it means */
+  button.icon, a.icon { min-width: 44px; min-height: 44px; justify-content: center; }
+  .acts.narrow-only { gap: 8px; }
 }
