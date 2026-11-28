@@ -160,9 +160,10 @@ svg.mi { width: 18px; height: 18px; fill: currentColor; vertical-align: middle; 
 svg.mi.spin { animation: spin 1.6s linear infinite reverse; }
 button.running:disabled { opacity: 1; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* reduced motion stills the shimmer sweeping across the label; the spinner and a running
+   Sync's arrows turn in place to say work goes on, and keep turning */
 @media (prefers-reduced-motion: reduce) {
-  .spinner, .progress-label, svg.mi.spin { animation: none; }
-  .progress-label { color: var(--gray-900); background: none; }
+  .progress-label { animation: none; color: var(--gray-900); background: none; }
 }
 .warn { color: var(--warn); font-weight: 600; display: inline-flex; align-items: center; gap: 3px; }
 .warn svg.mi { width: 14px; height: 14px; }
