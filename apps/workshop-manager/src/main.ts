@@ -492,6 +492,25 @@ const parseFolderRef = (input: string): string | null => {
   return null/*not a folder reference*/;
 };
 
+// .. Opening in Safari ...........................................................
+// an iPhone's installed app opens a link outside itself in its own in-app sheet, which
+// shares no sign-in with Safari; `window.open` of an `x-safari-https:` address opens
+// Safari instead on iOS 17 and later (an Apple scheme it does not document; a link to
+// it does nothing, and iOS 16 does not know it). A browser tab keeps its links: only
+// the installed app (`display-mode: standalone`, which the frame sees) has the sheet.
+// The user agent's OS stays at 18 from iOS 26 on (Safari 27.2 sends `OS 18_7`), which
+// still counts. Measured on iPhones:
+// SEE: platform `support/trial/open-in-browser/README.md`
+// TODO: the Platform's own way out to the browser (a bridge call App mode's page runs)
+const SAFARI_SCHEME_MIN_IOS = 17/*the first iOS that knows `x-safari-https:`*/;
+const IOS_VERSION_REGEXP = /\b(?:iPhone|iPad|iPod).*? OS (\d+)_/;
+
+/** whether this installed iPhone app hands an outside page to Safari */
+const opensInSafari = () => {
+  const ios = navigator.userAgent.match(IOS_VERSION_REGEXP);
+  return !!ios && (Number(ios[1]) >= SAFARI_SCHEME_MIN_IOS) && matchMedia('(display-mode: standalone)').matches;
+};
+
 // .. Text ........................................................................
 // a date: the month and day, with the year when it is not this one
 const formatDate = (iso: string | null) => {
@@ -2412,10 +2431,15 @@ const openWhatChanged = (student: Student) => {
 
 // one click handler for the page and its sheets: the innermost element naming an
 // action takes the click, so a button inside a row is never the row's tap. a link
-// without an action opens where it points
+// without an action opens where it points: in Safari, on an iPhone that hands it there
 const onClick = (event: MouseEvent) => {
   if(!(event.target instanceof Element)) return;
   const element = event.target.closest<HTMLElement>('[data-action], a');
+  if((element instanceof HTMLAnchorElement) && !element.dataset.action && (element.target === '_blank') && element.href.startsWith('https://') && opensInSafari()) {
+    event.preventDefault();
+    window.open(`x-safari-${element.href}`, '_blank');
+    return;
+  } /* else -- the link opens where it points, or an action takes the click */
   if(!element || !element.dataset.action) return/*nothing to do, or a link opening*/;
   if((element instanceof HTMLButtonElement) && element.disabled) return;
   const action = element.dataset.action;
