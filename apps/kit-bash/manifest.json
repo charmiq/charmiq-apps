@@ -1,0 +1,24 @@
+{
+  "id": "ai.charmiq.apps.kit-bash",
+  "name": "Kit Bash",
+  "description": "Takes a recording apart to play with what it is made of: drop in an audio file, see it as a piano roll, and hear the notes found in it beside the recording itself. The recording is decoded and measured in the page and sent nowhere",
+  "requestedScopes": [],
+  "bundle": {
+    "entry": {
+      "html": "/src/index.html",
+      "script": "/src/main.ts",
+      "style": "/src/styles.scss"
+    },
+    "format": "esm",
+    "mounts": { "/shared": "../../shared" },
+    "resources": {
+      "model/basic-pitch": "/model/basic-pitch/nmp.onnx"
+    },
+    "dependencies": {
+      "importMap": {
+        "onnxruntime-common": "https://esm.sh/onnxruntime-common@1.31.1",
+        "onnxruntime-web/wasm": "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.bundle.min.mjs"
+      }
+    }
+  }
+}

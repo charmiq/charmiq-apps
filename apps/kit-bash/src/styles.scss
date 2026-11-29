@@ -1,0 +1,386 @@
+// Swiss-typography workbench: black and white, Inter and JetBrains Mono, thin
+// rules, no ornament, so it reads as one family with the gallery, the editor and the
+// shader player. one accent color marks what was found; one marks where playing is
+// ********************************************************************************
+// == Variables ===================================================================
+:root {
+  color-scheme: light dark;
+
+  --bg:           #ffffff;
+  --text-main:    #000000;
+  --text-sub:     #757575;
+  --text-muted:   #9a9a9a;
+  --rule:         #000000;
+  --rule-soft:    #e0e0e0;
+  --surface-soft: #f6f6f6;
+  --found:        #d9480f;
+  --found-soft:   rgb(217 72 15 / 22%);
+  --playing:      #1864ab;
+  --error:        #b91c1c;
+  --error-bg:     #fdf2f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg:           #111111;
+    --text-main:    #f2f2f2;
+    --text-sub:     #a3a3a3;
+    --text-muted:   #7a7a7a;
+    --rule:         #f2f2f2;
+    --rule-soft:    #333333;
+    --surface-soft: #1c1c1c;
+    --found:        #ffa94d;
+    --found-soft:   rgb(255 169 77 / 24%);
+    --playing:      #74c0fc;
+    --error:        #ff8787;
+    --error-bg:     #2b1515;
+  }
+}
+
+// == Reset =======================================================================
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  background: var(--bg);
+  color: var(--text-main);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+button:disabled { cursor: default; }
+
+[hidden] { display: none !important; }
+
+.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+// == Layout ======================================================================
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+
+  // a file dragged over the page: the whole Application takes it
+  &.is-dropping { outline: 2px solid var(--text-main); outline-offset: -2px; }
+}
+
+// == Bar =========================================================================
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 44px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--rule);
+  flex: none;
+}
+
+.bar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+// the file's name gives way first: it shrinks to an ellipsis before anything wraps
+.identity {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.app-name {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  flex: none;
+}
+
+.file-name {
+  min-width: 0;
+  color: var(--text-sub);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transport, .view-tools { flex: none; }
+
+.clock {
+  font-size: 12px;
+  min-width: 92px;
+}
+
+.tool-label {
+  font-size: 11px;
+  color: var(--text-sub);
+  margin-left: 4px;
+}
+
+// -- Buttons ---------------------------------------------------------------------
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rule);
+
+  svg { width: 14px; height: 14px; }
+  &:hover { background: var(--surface-soft); }
+}
+
+.text-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--rule-soft);
+  font-size: 12px;
+  line-height: 1;
+
+  &.wide { padding: 0 10px; }
+  &:hover { border-color: var(--rule); }
+}
+
+.primary-btn {
+  height: 32px;
+  padding: 0 16px;
+  background: var(--text-main);
+  color: var(--bg);
+  font-weight: 600;
+
+  &:hover { opacity: 0.85; }
+}
+
+// -- Segmented -------------------------------------------------------------------
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+}
+
+.segment {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+
+  & + & { border-left: 1px solid var(--rule); }
+  &[aria-checked='true'] { background: var(--text-main); color: var(--bg); }
+  &:disabled { color: var(--text-muted); }
+}
+
+// == Notice ======================================================================
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--error-bg);
+  color: var(--error);
+  border-bottom: 1px solid var(--rule-soft);
+  flex: none;
+}
+
+.notice-text {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+// == Stage =======================================================================
+.stage {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+// -- Empty + Working -------------------------------------------------------------
+.drop, .working {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 1 1 0;
+  padding: 24px;
+  text-align: center;
+}
+
+.drop-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.drop-text {
+  max-width: 380px;
+  color: var(--text-sub);
+  line-height: 1.5;
+}
+
+.working-text { color: var(--text-sub); }
+
+.meter {
+  width: 220px;
+  height: 2px;
+  background: var(--rule-soft);
+}
+
+.meter-fill {
+  width: 0;
+  height: 100%;
+  background: var(--text-main);
+}
+
+// -- Roll ------------------------------------------------------------------------
+.roll {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+}
+
+.roll-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+
+  // the colors the roll is drawn in (SEE: roll-view.ts)
+  --roll-ground:    var(--bg);
+  --roll-ink:       var(--text-main);
+  --roll-note:      var(--found);
+  --roll-note-fill: var(--found-soft);
+  --roll-playhead:  var(--playing);
+  --roll-rule:      var(--rule-soft);
+  --roll-label:     var(--text-sub);
+}
+
+// -- Panel -----------------------------------------------------------------------
+.panel {
+  display: flex;
+  flex-direction: column;
+  width: 220px;
+  border-left: 1px solid var(--rule);
+  overflow-y: auto;
+  flex: none;
+}
+
+.panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-bottom: 1px solid var(--rule-soft);
+
+  &.grow { flex: 1 1 auto; border-bottom: none; }
+}
+
+.panel-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-sub);
+}
+
+.panel-figure {
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.panel-sub {
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+// .. Knob ........................................................................
+.knob {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  input[type='range'] {
+    width: 100%;
+    accent-color: var(--text-main);
+  }
+}
+
+.knob-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.knob-name { font-weight: 600; }
+.knob-value { font-size: 12px; }
+
+.knob-help {
+  color: var(--text-sub);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+// .. Bars struck .................................................................
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 72px;
+  border-bottom: 1px solid var(--rule);
+}
+
+// one key: its height is how many of the notes were found on it
+.bar-count {
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--found);
+
+  // a C, the first key of its octave
+  &.is-octave { background: var(--text-main); }
+}
+
+.bars-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-sub);
+}
+
+// == Status ======================================================================
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 26px;
+  padding: 0 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 11px;
+  color: var(--text-sub);
+  flex: none;
+}
+
+.status-hover, .status-work {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}

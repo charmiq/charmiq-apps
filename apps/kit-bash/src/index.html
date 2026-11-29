@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kit Bash</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- == Bar: the recording, the transport, the view ======================== -->
+    <header class="bar">
+      <div class="bar-group identity">
+        <span class="app-name">Kit Bash</span>
+        <span class="file-name" id="fileName" hidden></span>
+      </div>
+
+      <div class="bar-group transport" id="transport" hidden>
+        <button class="icon-btn" id="playButton" title="Play or pause (Space)" aria-label="Play">
+          <svg class="icon-play" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><polygon points="7 4 20 12 7 20 7 4"/></svg>
+          <svg class="icon-pause" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" hidden><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+        </button>
+        <span class="mono clock" id="clock">0:00 / 0:00</span>
+        <div class="segmented" role="radiogroup" aria-label="What is heard" title="Switch what is heard (S)">
+          <button class="segment" id="hearRecording" role="radio" aria-checked="true">Recording</button>
+          <button class="segment" id="hearNotes" role="radio" aria-checked="false" disabled>Found notes</button>
+        </div>
+      </div>
+
+      <div class="bar-group view-tools" id="viewTools" hidden>
+        <span class="tool-label">Time</span>
+        <button class="text-btn" id="timeOut" title="Show more time" aria-label="Show more time">−</button>
+        <button class="text-btn" id="timeIn" title="Show less time" aria-label="Show less time">+</button>
+        <span class="tool-label">Pitch</span>
+        <button class="text-btn" id="pitchOut" title="Show more pitches" aria-label="Show more pitches">−</button>
+        <button class="text-btn" id="pitchIn" title="Show fewer pitches" aria-label="Show fewer pitches">+</button>
+        <button class="text-btn wide" id="fitButton" title="Show the whole recording">Fit</button>
+        <button class="text-btn wide" id="openButton" title="Open another recording">Open…</button>
+      </div>
+    </header>
+
+    <!-- == Notice: why something could not be done, and what to do ============= -->
+    <section class="notice" id="notice" role="alert" hidden>
+      <p class="notice-text" id="noticeText"></p>
+      <button class="text-btn wide" id="noticeRetry" hidden>Try again</button>
+      <button class="text-btn wide" id="noticeDismiss">Dismiss</button>
+    </section>
+
+    <main class="stage" id="stage">
+      <!-- == Empty: nothing opened yet ========================================= -->
+      <section class="drop" id="drop">
+        <h1 class="drop-title">Drop a recording here</h1>
+        <p class="drop-text">A FLAC, WAV, MP3 or AAC file. It is decoded and measured in this page, and sent nowhere.</p>
+        <button class="primary-btn" id="chooseButton">Choose a file</button>
+        <input type="file" id="fileInput" accept="audio/*,.flac,.wav,.mp3,.m4a,.aac,.ogg" hidden>
+      </section>
+
+      <!-- == Working: decoding and measuring ==================================== -->
+      <section class="working" id="working" hidden>
+        <p class="working-text" id="workingText"></p>
+        <div class="meter" id="workingMeter" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="meter-fill" id="workingFill"></div></div>
+      </section>
+
+      <!-- == Ready: the roll and what was found ================================= -->
+      <section class="roll" id="rollPane" hidden>
+        <canvas class="roll-canvas" id="roll"></canvas>
+      </section>
+
+      <aside class="panel" id="panel" hidden>
+        <section class="panel-section">
+          <h2 class="panel-title">Found notes</h2>
+          <p class="panel-figure mono" id="noteCount">—</p>
+          <p class="panel-sub" id="noteRange"></p>
+        </section>
+
+        <section class="panel-section">
+          <label class="knob">
+            <span class="knob-head"><span class="knob-name">Strike</span><span class="knob-value mono" id="onsetValue"></span></span>
+            <input type="range" id="onsetKnob" min="0.1" max="0.9" step="0.05">
+            <span class="knob-help">How sure a strike must be to begin a note.</span>
+          </label>
+          <label class="knob">
+            <span class="knob-head"><span class="knob-name">Ring</span><span class="knob-value mono" id="frameValue"></span></span>
+            <input type="range" id="frameKnob" min="0.1" max="0.9" step="0.05">
+            <span class="knob-help">How sure a key must stay for its note to go on.</span>
+          </label>
+          <label class="knob">
+            <span class="knob-head"><span class="knob-name">Shortest note</span><span class="knob-value mono" id="lengthValue"></span></span>
+            <input type="range" id="lengthKnob" min="2" max="26" step="1">
+            <span class="knob-help">Anything shorter is left out.</span>
+          </label>
+        </section>
+
+        <section class="panel-section grow">
+          <h2 class="panel-title">Bars struck</h2>
+          <div class="bars" id="bars" role="img" aria-label="How many notes were found on each key"></div>
+          <div class="bars-ends mono"><span id="barsLowest"></span><span id="barsHighest"></span></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- == Status: what is under the pointer, and what is being worked on ====== -->
+    <footer class="status">
+      <span class="mono status-hover" id="hover"></span>
+      <span class="status-work" id="work" role="status"></span>
+    </footer>
+  </div>
+</body>
+</html>
