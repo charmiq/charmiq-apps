@@ -255,7 +255,9 @@ button.flag { background: transparent; padding: 0; font: inherit; font-size: 12p
 .empty-roster { padding: 16px 10px; }
 .add-row { margin-top: 14px; }
 
-/* the row's menu and the out-of-sync list float over the rows */
+/* the row's menu and the out-of-sync list float over the rows: drawn here below their
+   control, then held to the window (SEE: main.ts placeFloats) so the roster's scroller
+   never clips them */
 .menu {
   position: absolute; right: 10px; top: calc(100% - 8px); z-index: 20;
   background: var(--surface); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);

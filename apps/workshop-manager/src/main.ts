@@ -2354,6 +2354,24 @@ const sheetBodyHtml = (sheet: Sheet) => {
 // never covers them (App mode's frame does not shrink as the keyboard rises)
 const TYPING_SHEETS: ReadonlySet<SheetKind> = new Set([SheetKind.AddStudent, SheetKind.RenameStudent, SheetKind.Settings]);
 // paints App mode's status bar for what the screen shows now (the latest request wins)
+// a row's menu or out-of-sync list is drawn below its control inside the roster's
+// scroller, which clips whatever passes its edges (a short roster is shorter than the
+// menu): each is held to the window where it was drawn instead, or above its control
+// when the window has no room below. A held float does not follow the rows, so a scroll
+// of the roster closes it (SEE: onRosterScroll)
+const placeFloats = () => {
+  for(const float of document.querySelectorAll<HTMLElement>('.roster-scroll .menu, .roster-scroll .outofsync-popover')) {
+    const control = float.closest('.row')!.querySelector<HTMLElement>((float.classList.contains('menu')) ? '[data-action="row-menu"]' : '[data-action="toggle-outofsync"]');
+    const box = float.getBoundingClientRect();
+    const anchor = (control ?? float.parentElement!).getBoundingClientRect();
+    const below = box.top, above = anchor.top - box.height;
+    const top = ((below + box.height) <= window.innerHeight) ? below
+      : (above >= 0) ? above
+      : Math.max(0, window.innerHeight - box.height)/*neither fits: as much as the window shows*/;
+    Object.assign(float.style, { position: 'fixed', top: `${top}px`, left: `${box.left}px`, right: 'auto', bottom: 'auto', margin: '0' });
+  }
+};
+
 // a redraw replaces every looping glyph (a spinner, a shimmer, a running Sync's arrows),
 // whose animation would start over: each runs as though it began with the page instead,
 // so it carries on where the one it replaced stood
@@ -2421,8 +2439,9 @@ const render = () => {
   keepLoopsInStep();
   paintTop();
 
-  const roster = app.querySelector('.roster-scroll');
-  if(roster) roster.scrollTop = rosterTop;
+  const roster = app.querySelector<HTMLElement>('.roster-scroll');
+  if(roster) { roster.scrollTop = rosterTop; roster.dataset.drawnTop = String(roster.scrollTop)/*the restore's own scroll closes nothing*/; }
+  placeFloats()/*where the restored rows stand*/;
   const sheetBody = document.querySelector('.s-body');
   if(sheetBody) sheetBody.scrollTop = sheetTop;
 
@@ -2523,6 +2542,16 @@ const onPointerDown = (event: Event) => {
   if(changed) render();
 };
 
+// a scroll of the roster closes its menu or out-of-sync list, which the window holds
+// while the rows move (SEE: placeFloats); the position a render restored is no scroll
+const onRosterScroll = (event: Event) => {
+  if(!(event.target instanceof HTMLElement) || !event.target.classList.contains('roster-scroll')) return/*another scroller*/;
+  if(!menuFor && !outOfSyncOpenFor) return/*nothing floats*/;
+  if(String(event.target.scrollTop) === event.target.dataset.drawnTop) return/*the render's restore*/;
+  menuFor = null/*closes*/; outOfSyncOpenFor = null/*closes*/;
+  render();
+};
+
 // Escape closes what is on top: a menu or popover, then the top sheet
 const onKeyDown = (event: KeyboardEvent) => {
   if((event.key !== 'Escape') || document.querySelector('.modal-overlay')) return/*a confirmation handles its own*/;
@@ -2578,6 +2607,7 @@ const boot = async () => {
   document.addEventListener('click', onClick);
   document.addEventListener('mousedown', onPointerDown);
   document.addEventListener('keydown', onKeyDown);
+  document.addEventListener('scroll', onRosterScroll, true/*a scroller's own scroll does not bubble*/);
   // the layout swaps at the narrow width: what a tap does changes with it
   window.matchMedia(NARROW_QUERY).addEventListener('change', () => { menuFor = null/*closes*/; render(); });
 
