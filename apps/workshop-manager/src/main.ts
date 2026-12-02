@@ -126,9 +126,9 @@ enum EntryKind {
 /** what adding a User to the roster did */
 enum AddOutcome {
   Added = 'added',
-  /** a deleted student of the same User was restored */
+  /** a deleted student of that name on the account was restored */
   Restored = 'restored',
-  /** the User was already an active student */
+  /** the name was already an active student on the account */
   Present = 'present',
 }
 
@@ -1508,18 +1508,28 @@ const removeOwner = async (userId: string) => {
 };
 
 // == Roster Actions ==============================================================
+// a student is a name on a CharmIQ account: several students can share one account (a
+// parent's, for their children), so the account alone never names one
+const sameStudentName = (a: string, b: string) => (a.trim().toLowerCase() === b.trim().toLowerCase());
+/** the account's student by `name` (an active one before a deleted one), or none */
+const studentNamed = (students: readonly Student[], userId: string, name: string) => {
+  const named = students.filter(student => (student.userId === userId) && sameStudentName(student.name, name));
+  return named.find(student => !student.deleted) ?? named[0];
+};
+
 const newStudent = (name: string, user: PickedUser): Student => ({
   id: generateId(), name, userId: user.userId, email: user.email, profileName: user.name,
   deleted: false, folderId: null/*never synced*/, folderName: null/*never synced*/, clonedAt: null/*never synced*/, mapping: {}, watchSeen: {},
 });
 
-// adds the Platform User to the roster; a deleted row of the same User is restored
-// instead (its folder and copies are already theirs), and an active one stays.
-// throws when it was not saved
+// adds `name` on the Platform User's account to the roster; a deleted student of that
+// name on that account is restored instead (its folder and copies are already theirs),
+// and an active one stays. another name on the account is another student. throws when
+// it was not saved
 const addOrRestoreStudent = async (user: PickedUser, name: string): Promise<AddOutcome> => {
   let outcome = AddOutcome.Added;
   await persistOrThrow(latest => {
-    const existing = latest.students.find(student => (student.userId === user.userId));
+    const existing = studentNamed(latest.students, user.userId, name);
     if(existing && !existing.deleted) { outcome = AddOutcome.Present; return latest; }
     if(existing) { outcome = AddOutcome.Restored; return withStudents(latest, updateStudent(latest.students, existing.id, { deleted: false })); }
     outcome = AddOutcome.Added;
@@ -1761,7 +1771,7 @@ const resolveStudent = (reference: unknown): Student => {
   const active = named.filter(student => !student.deleted);
   const matches = (active.length > 0) ? active : named/*a deleted student is still nameable*/;
   if(matches.length === 1) return matches[0];
-  if(matches.length > 1) throw new Error(`more than one student matches "${wanted}": ${matches.map(student => `${student.name} <${student.email}>`).join(', ')}; name one by email`);
+  if(matches.length > 1) throw new Error(`more than one student matches "${wanted}": ${matches.map(student => `${student.name} <${student.email}>`).join(', ')}; name one by ${(byEmail.length > 0) ? 'their name (they share an account)' : 'their email'}`);
   throw new Error(`no student matches "${wanted}"; getRoster lists the students`);
 };
 
@@ -1797,9 +1807,10 @@ type RosterSyncResult = {
 // object ({ email, name }). a line naming several addresses gives each without a
 // name. a line naming no address is reported, never guessed at
 const parseRosterList = (list: unknown) => {
-  const entries = new Map<string/*lowercased email*/, RosterListEntry>();
+  // one person per email and name: two names on one email are two students of one account
+  const entries = new Map<string/*lowercased email and name*/, RosterListEntry>();
   const invalid: string[] = [];
-  const add = (email: string, name: string) => { const key = email.toLowerCase(); if(!entries.has(key)) entries.set(key, { email, name }); };
+  const add = (email: string, name: string) => { const key = `${email.toLowerCase()}\n${name.toLowerCase()}`; if(!entries.has(key)) entries.set(key, { email, name }); };
   const lines: readonly unknown[] = Array.isArray(list) ? list : String(list ?? '').split(/\r?\n/);
   for(const line of lines) {
     if(isRecord(line)) {
@@ -1825,20 +1836,27 @@ type LookedUpEntry = RosterListEntry & Readonly<{
   user: PickedUser | null/*no User has the email, or the search failed*/;
   error: string | null/*searched*/;
 }>;
-// the roster that matches the looked-up list, and what changed: each listed User
-// who is not an active student is added (or restored), and each active student the
-// list does not name is marked deleted. a listed address that could not be checked
-// keeps its student
+// the roster that matches the looked-up list, and what changed: each listed person
+// (a name on an account) who is not an active student is added (or restored), and each
+// active student whose account the list does not name is marked deleted. a listed
+// address that could not be checked keeps its student. a line with no name, or the one
+// line naming an account that has one student, means that student whatever the name
 const rosterMatching = (students: readonly Student[], looked: readonly LookedUpEntry[], invalid: readonly string[]) => {
   const result: RosterSyncResult = { added: [], restored: [], removed: [], unchanged: [], noCharmiqUser: [], couldNotCheck: [], notAnAddress: invalid };
   const listedEmails = new Set(looked.map(entry => entry.email.toLowerCase()));
   const listedUserIds = new Set(looked.flatMap(entry => entry.user ? [entry.user.userId] : []));
+  const linesOf = new Map<string/*User id*/, number>();
+  for(const entry of looked) if(entry.user) linesOf.set(entry.user.userId, (linesOf.get(entry.user.userId) ?? 0) + 1);
   let matched = students;
   for(const entry of looked) {
     const user = entry.user;
     if(entry.error !== null) { result.couldNotCheck.push(entry.email); continue; }
     if(!user) { result.noCharmiqUser.push(entry.email); continue; }
-    const existing = matched.find(student => (student.userId === user.userId));
+    const ofAccount = matched.filter(student => (student.userId === user.userId));
+    const onlyOne = ((linesOf.get(user.userId) === 1) && (ofAccount.length === 1)) ? ofAccount[0] : undefined/*the name decides*/;
+    const existing = entry.name
+      ? (studentNamed(matched, user.userId, entry.name) ?? onlyOne)
+      : (ofAccount.find(student => !student.deleted) ?? ofAccount[0]);
     if(existing && !existing.deleted) { result.unchanged.push(existing.name); continue; }
     if(existing) { matched = updateStudent(matched, existing.id, { deleted: false }); result.restored.push(existing.name); continue; }
     const name = entry.name || user.name;

@@ -63,7 +63,7 @@
       },
       {
         "name": "syncRoster",
-        "description": "Make the roster match a list of people. Each listed person who is not an active student is added (a deleted student is restored); each active student the list does not name is marked deleted (restorable; their folder is untouched). Everyone must have a CharmIQ account: an email with no CharmIQ User is reported and not added. Nothing is synced; call syncAll afterwards to make new students' folders",
+        "description": "Make the roster match a list of people. A person is a name on an email: several students can share one account, so two names on one email are two students, and a line naming an account's one student by another spelling means that student. Each listed person who is not an active student is added (a deleted student of that name is restored); each active student whose email the list does not name is marked deleted (restorable; their folder is untouched). Everyone must have a CharmIQ account: an email with no CharmIQ User is reported and not added. Nothing is synced; call syncAll afterwards to make new students' folders",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -158,7 +158,7 @@
       },
       {
         "name": "addStudent",
-        "description": "Add one student by their email address (a deleted student with that email is restored). They must have a CharmIQ account. Nothing is synced; call syncStudent afterwards",
+        "description": "Add one student by their email address and name. Several students can share one account (a parent's, for their children): another name on the email is another student, and the same name is the student already there (restored when deleted). They must have a CharmIQ account. Nothing is synced; call syncStudent afterwards",
         "inputSchema": {
           "type": "object",
           "properties": {
